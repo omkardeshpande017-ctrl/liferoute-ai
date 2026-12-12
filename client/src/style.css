@@ -94,3 +94,16 @@ aside { background: #16283d; }
   .queue-controls { grid-template-columns: 1fr; }
   .readiness-totals > div { padding: 8px; }
 }
+
+.intake-panel summary { cursor: pointer; font-weight: 750; font-size: 17px; }
+.intake-panel label { max-width: 560px; }
+.bank-stock { display: grid; grid-template-columns: repeat(auto-fit, minmax(78px, 1fr)); gap: 8px; }
+.bank-stock > div, .forecast-card { background: #eff7f6; border: 1px solid #dbe9e7; border-radius: 10px; padding: 12px; }
+.bank-stock span, .bank-stock small { display: block; }
+.bank-stock small { color: #85490b; font-weight: 700; }
+.forecast-card strong { font-size: 24px; color: #08766e; }
+.forecast-card h3 { margin-top: 0; }
+.mini-chart { height: 78px; display: flex; align-items: end; gap: 4px; margin-top: 12px; }
+.mini-chart span { flex: 1; background: #08766e; border-radius: 3px 3px 0 0; }
+.journey input[type="range"] { padding: 0; accent-color: #08766e; }
+button:disabled { opacity: .55; cursor: not-allowed; }

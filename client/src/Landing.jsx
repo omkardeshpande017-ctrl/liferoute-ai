@@ -12,7 +12,7 @@ export default function Landing({ username, setUsername, password, setPassword, 
 
   return <div className="landing">
     <nav className="site-nav" aria-label="Main navigation">
-      <a className="site-brand" href="#top"><span aria-hidden="true">✚</span> LifeRoute <b>AI</b></a>
+      <a className="site-brand" href="#top"><span aria-hidden="true">✚</span> LifeRoute <b>AI 2.0</b></a>
       <a className="nav-preview" href="#preview">Scenario preview</a>
       <a className="site-button secondary" href="#sign-in">Sign in <span aria-hidden="true">↗</span></a>
     </nav>

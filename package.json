@@ -6,7 +6,7 @@
     "dev": "concurrently \"node --env-file=.env server/index.js\" \"vite --config client/vite.config.js\"",
     "build": "vite build --config client/vite.config.js",
     "start": "node --env-file-if-exists=.env server/index.js",
-    "test": "node --test server/engine.test.js"
+    "test": "node --test server/*.test.js"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",
