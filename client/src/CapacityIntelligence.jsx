@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 
-const labels = { icu_bed: 'ICU beds', general_bed: 'General beds', oxygen_unit: 'Oxygen units', ventilator: 'Ventilators', blood_unit: 'Blood units' };
+const labels = { icu_bed: 'ICU beds', general_bed: 'General beds', oxygen_unit: 'Oxygen units', specialist_slot: 'Specialist slots', ventilator: 'Ventilators', blood_unit: 'Blood units' };
 
 export function CapacityIntelligence({ api }) {
   const [reports, setReports] = useState(null);

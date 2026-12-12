@@ -126,6 +126,11 @@ export function Command({ api, cases, hospitals, role, onBatch }) {
   const offers = cases.flatMap(item => item.offers);
   const answered = offers.filter(offer => ['ACCEPTED', 'REJECTED'].includes(offer.status));
   const accepted = answered.filter(offer => offer.status === 'ACCEPTED').length;
+  const confirmationTimes = cases.flatMap(item => {
+    const confirmed = item.timeline?.find(entry => entry.status === 'CONFIRMED');
+    const elapsed = confirmed ? (Date.parse(confirmed.at) - Date.parse(item.createdAt)) / 1000 : NaN;
+    return Number.isFinite(elapsed) && elapsed >= 0 ? [elapsed] : [];
+  });
   const destinations = cases.filter(item => item.destination).map(item => hospitals.find(hospital => hospital._id === item.destination)?.eta).filter(Number.isFinite);
 
   async function generate() {
@@ -145,6 +150,7 @@ export function Command({ api, cases, hospitals, role, onBatch }) {
     {error && <p className="error" role="alert">{error}</p>}
     <div className="stats">{[
       ['Visible cases', cases.length],
+      ['Mean time to confirmation', confirmationTimes.length ? Math.round(confirmationTimes.reduce((sum, seconds) => sum + seconds, 0) / confirmationTimes.length) + ' s' : '—'],
       ['Offer acceptance', answered.length ? Math.round(100 * accepted / answered.length) + '%' : '—'],
       ['Mean simulated destination ETA', destinations.length ? (destinations.reduce((sum, eta) => sum + eta, 0) / destinations.length).toFixed(1) + ' min' : '—'],
     ].map(([label, value]) => <div className="panel" key={label}><small>{label}</small><strong>{value}</strong></div>)}</div>

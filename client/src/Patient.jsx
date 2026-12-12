@@ -12,7 +12,7 @@ const labels = {
   ESCALATED: 'Referred to dispatcher',
 };
 
-export default function Patient({ api, account, signOut }) {
+export default function Patient({ api, account, signOut, family }) {
   const [cases, setCases] = useState(null);
   const [error, setError] = useState('');
   useEffect(() => {
@@ -32,10 +32,10 @@ export default function Patient({ api, account, signOut }) {
     return () => { stopped = true; clearTimeout(timer); };
   }, []);
   return <>
-    <header><div className="brand">✚ LifeRoute <b>AI</b></div><span>Patient portal · {account}</span><button onClick={signOut}>Sign out</button></header>
+    <header><div className="brand">✚ LifeRoute <b>AI</b></div><span>{family ? 'Family portal' : 'Patient portal'} · {account}</span><button onClick={signOut}>Sign out</button></header>
     <main className="patient-portal">
       <h1>Track your case</h1>
-      <p>Updates for cases linked to this fictional patient account by dispatch.</p>
+      <p>Updates for cases explicitly linked to this fictional account by dispatch.</p>
       {error && <p className="error" role="alert">{error}</p>}
       {cases === null && !error && <p role="status">Loading cases…</p>}
       {cases?.length === 0 && <section className="panel"><h2>No linked cases yet</h2><p>When dispatch links a simulated case to this account, its progress appears here.</p></section>}

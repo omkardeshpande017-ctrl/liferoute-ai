@@ -3,6 +3,7 @@ export const isHospitalStaff = user => ['hospital', 'doctor'].includes(user.role
 export function caseScope(user) {
   if (isHospitalStaff(user)) return { 'offers.hospital': user.hospital };
   if (user.role === 'paramedic') return { owner: user._id };
+  if (user.role === 'family') return { family: user._id };
   if (user.role === 'patient') return { patient: user._id };
   return {};
 }

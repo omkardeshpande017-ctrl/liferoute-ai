@@ -94,3 +94,7 @@ flowchart LR
 ### Hospital capacity intelligence
 
 Readiness and AI Lab compare current verified counts with next-day advisory demand from deterministic fictional hospital histories. The forecast compares regularized seasonal regression with a seven-day baseline on a calibration window, then evaluates the selected method on a separate rolling holdout. The report includes mean absolute error and a range based on the largest holdout error. Forecast outputs never enter the routing eligibility calculation or reserve resources. The ranking card shows the required units next to the hospital's free units for each requested resource.
+
+## PulseForge hackathon workflow
+
+The presentation-led workflow adds a clinician-specified specialist slot, a five-minute pre-departure resource hold, a separately linked family portal, and simulated Blood SOS. A bank operator can acknowledge a request by reserving recorded stock or alerting available exact-group fictional donor accounts with explicit consent. Donors can request a screening window, which only the assigned bank can schedule. Screening is a simulated appointment step and does not indicate clinical eligibility or compatibility. Stock is not added when screening is scheduled.

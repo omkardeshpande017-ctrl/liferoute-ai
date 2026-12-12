@@ -2,6 +2,9 @@ import React from 'react';
 import PublicSimulation from './PublicSimulation.jsx';
 
 const portals = [
+  { name: 'Blood bank', accounts: [['bank_north', 'North blood bank'], ['bank_central', 'Central blood bank']] },
+  { name: 'Donor', accounts: [['donor01', 'Fictional donor']] },
+  { name: 'Family', accounts: [['family01', 'Family 01']] },
   { name: 'Dispatch', accounts: [['dispatcher', 'Dispatcher'], ['admin', 'Simulation administrator']] },
   { name: 'Ambulance', accounts: [['ambulance07', 'Ambulance 07'], ['paramedic', 'Paramedic']] },
   { name: 'Hospital', accounts: [['citycare', 'CityCare'], ['lifeline', 'Lifeline'], ['general', 'General Hospital'], ['riverside', 'Riverside Medical'], ['hillview', 'Hillview Hospital']] },
@@ -48,6 +51,6 @@ export default function Landing({ username, setUsername, password, setPassword, 
         </form>
       </section>
     </main>
-    <footer className="site-footer"><span>LifeRoute AI</span><span>Simulation only · For fictional data</span></footer>
+    <footer className="site-footer"><span>LifeRoute AI · Team PulseForge</span><span>Simulation only · For fictional data</span></footer>
   </div>;
 }
