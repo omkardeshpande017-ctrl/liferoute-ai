@@ -98,3 +98,5 @@ Readiness and AI Lab compare current verified counts with next-day advisory dema
 ## PulseForge hackathon workflow
 
 The presentation-led workflow adds a clinician-specified specialist slot, a five-minute pre-departure resource hold, a separately linked family portal, and simulated Blood SOS. A bank operator can acknowledge a request by reserving recorded stock or alerting available exact-group fictional donor accounts with explicit consent. Donors can request a screening window, which only the assigned bank can schedule. Screening is a simulated appointment step and does not indicate clinical eligibility or compatibility. Stock is not added when screening is scheduled.
+
+Dispatch and ambulance operators can save up to ten fictional intake drafts locally within the open browser tab during a network interruption. Drafts exclude patient and family links and require manual review and submission after reconnection.
