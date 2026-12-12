@@ -1,10 +1,5 @@
-import React, { useState } from 'react';
-
-const scenarios = [
-  { name: 'Cardiac', requirements: 'ICU bed · Ventilator', sites: [['CityCare Medical', 12, 'Eligible'], ['Lifeline Hospital', 17, 'Eligible'], ['General Hospital', 9, 'Excluded']] },
-  { name: 'Trauma', requirements: 'ICU bed · Blood units', sites: [['Lifeline Hospital', 17, 'Eligible'], ['CityCare Medical', 12, 'Excluded'], ['General Hospital', 9, 'Excluded']] },
-  { name: 'General', requirements: 'ICU bed', sites: [['General Hospital', 9, 'Eligible'], ['CityCare Medical', 12, 'Eligible'], ['Lifeline Hospital', 17, 'Eligible']] },
-];
+import React from 'react';
+import PublicSimulation from './PublicSimulation.jsx';
 
 const portals = [
   { name: 'Dispatch', accounts: [['dispatcher', 'Dispatcher'], ['admin', 'Simulation administrator']] },
@@ -15,41 +10,31 @@ const portals = [
 ];
 
 export default function Landing({ username, setUsername, password, setPassword, signIn, error }) {
-  const [scenarioIndex, setScenarioIndex] = useState(0);
-  const scenario = scenarios[scenarioIndex];
   const portal = portals.find(item => item.accounts.some(([account]) => account === username)) ?? portals[0];
 
   return <div className="landing">
     <nav className="site-nav" aria-label="Main navigation">
-      <a className="site-brand" href="#top"><span aria-hidden="true">✚</span> LifeRoute <b>AI 2.0</b></a>
-      <a className="nav-preview" href="#preview">Scenario preview</a>
-      <a className="site-button secondary" href="#sign-in">Sign in <span aria-hidden="true">↗</span></a>
+      <a className="site-brand" href="#top"><span aria-hidden="true">✚</span> LifeRoute <b>AI</b></a>
+      <a className="nav-preview" href="#preview">Public simulator</a>
+      <a className="site-button secondary" href="#sign-in">Workspace sign-in <span aria-hidden="true">↗</span></a>
     </nav>
     <main id="top" className="landing-content">
-      <div className="landing-hero">
-        <section className="hero-copy">
-          <div className="hero-kicker"><span aria-hidden="true" /> Emergency coordination simulation</div>
-          <h1>Find the right hospital.<br /><em>Coordinate the handoff.</em></h1>
-          <p>Rehearse dispatch decisions with verified capacity, explainable hospital matching, and a shared case timeline.</p>
-          <a className="site-button" href="#sign-in">Open workspace <span aria-hidden="true">↘</span></a>
-          <small>Fictional scenarios for training and demonstration.</small>
-        </section>
-        <section id="preview" className="scenario-preview" aria-labelledby="preview-title">
-          <div className="preview-head">
-            <div><div className="preview-caption">SYNTHETIC DATA</div><h2 id="preview-title">Scenario preview</h2></div>
-            <span className="preview-mark" aria-hidden="true">✚</span>
-          </div>
-          <div className="scenario-selector" role="group" aria-label="Scenario">
-            {scenarios.map((item, index) => <button key={item.name} type="button" aria-pressed={scenarioIndex === index} onClick={() => setScenarioIndex(index)}>{item.name}</button>)}
-          </div>
-          <div className="scenario-requirements"><span>Required resources</span><strong>{scenario.requirements}</strong></div>
-          <div className="preview-hospitals" aria-live="polite">
-            {scenario.sites.map(([name, eta, status]) => <div className="preview-hospital" key={name}>
-              <span className="hospital-symbol" aria-hidden="true">+</span><div><strong>{name}</strong><small>{eta} min simulated ETA</small></div><span className={'preview-status ' + status.toLowerCase()}>{status}</span>
-            </div>)}
-          </div>
-        </section>
-      </div>
+      <section className="hero-copy public-hero">
+        <div className="hero-kicker"><span aria-hidden="true" /> Emergency coordination sandbox</div>
+        <h1>The right hospital.<br /><em>The right resources.</em></h1>
+        <p>Explore how dispatch, ambulance teams, and hospitals coordinate care when beds and equipment are limited.</p>
+        <div className="hero-actions"><a className="site-button" href="#preview">Launch public simulator <span aria-hidden="true">↘</span></a><a href="#sign-in">Open a role workspace</a></div>
+        <small>Open to everyone. Uses fictional cases and capacity data.</small>
+      </section>
+      <PublicSimulation />
+      <section className="public-workflow" aria-labelledby="workflow-title">
+        <div><p className="public-eyebrow">THE COORDINATION FLOW</p><h2 id="workflow-title">From dispatch to handoff</h2></div>
+        <div className="workflow-grid">
+          <article><h3>Check capacity</h3><p>Cases specify required resources. Verified capacity and capability narrow the hospital list.</p></article>
+          <article><h3>Confirm a destination</h3><p>Hospital staff review offers and confirm reservations. Dispatch can authorize fallback when an offer fails.</p></article>
+          <article><h3>Follow the journey</h3><p>Ambulance teams view simulated routes. Linked patient accounts see the hospital and case milestones.</p></article>
+        </div>
+      </section>
       <section id="sign-in" className="sign-in-section" aria-labelledby="sign-in-title">
         <div><h2 id="sign-in-title">Sign in to the workspace</h2><p>Choose a simulation role to open its case queue and tools.</p></div>
         <form onSubmit={signIn}>

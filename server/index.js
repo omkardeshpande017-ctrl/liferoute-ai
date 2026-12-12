@@ -1,3 +1,4 @@
+import { runPublicSimulation } from './public-simulation.js';
 import { isHospitalStaff, caseScope, patientView, nextEligibleHospital } from './roles.js';
 import { createServer } from 'node:http';
 import { attachRealtime, audienceFor, donorZones, matchDonors } from './realtime.js';
@@ -42,7 +43,12 @@ async function fallback(item,session){
   await notify(session,['hospital:'+next.hospital],'Fallback hospital offer',item._id);
   await notify(session,['user:'+item.owner,'role:dispatcher'],'Offer sent to the next eligible hospital',item._id);
 }
-app.get('/healthz',(q,r)=>r.status(mongoose.connection.readyState===1?200:503).json({ready:mongoose.connection.readyState===1}));app.post('/api/auth/login',rateLimit({windowMs:60000,limit:20}),wrap(async(q,r)=>{const u=await U.findById(String(q.body.username));if(!u||!await bcrypt.compare(String(q.body.password),u.password))fail('Invalid credentials',401);r.json({token:jwt.sign({sub:u._id},JWT_SECRET,{expiresIn:'8h'}),user:{id:u._id,role:u.role,hospital:u.hospital}});}));app.use('/api',wrap(async(q,r,n)=>{try{const p=jwt.verify(q.headers.authorization?.split(' ')[1]||'',JWT_SECRET,{algorithms:['HS256']});q.user=await U.findById(p.sub);if(!q.user)fail('Unauthorized',401);}catch{fail('Unauthorized',401);}n();}));
+app.get('/healthz',(q,r)=>r.status(mongoose.connection.readyState===1?200:503).json({ready:mongoose.connection.readyState===1}));app.get('/api/public/simulation',rateLimit({windowMs:60000,limit:60}),wrap(async(q,r)=>{
+  const {scenario='cardiac',condition='normal'}=q.query;
+  const result=typeof scenario==='string'&&typeof condition==='string'&&runPublicSimulation(scenario,condition);
+  if(!result)fail('Unknown public simulation option');
+  r.json(result);
+}));app.post('/api/auth/login',rateLimit({windowMs:60000,limit:20}),wrap(async(q,r)=>{const u=await U.findById(String(q.body.username));if(!u||!await bcrypt.compare(String(q.body.password),u.password))fail('Invalid credentials',401);r.json({token:jwt.sign({sub:u._id},JWT_SECRET,{expiresIn:'8h'}),user:{id:u._id,role:u.role,hospital:u.hospital}});}));app.use('/api',wrap(async(q,r,n)=>{try{const p=jwt.verify(q.headers.authorization?.split(' ')[1]||'',JWT_SECRET,{algorithms:['HS256']});q.user=await U.findById(p.sub);if(!q.user)fail('Unauthorized',401);}catch{fail('Unauthorized',401);}n();}));
 app.use('/api',(q,r,n)=>{
   if(q.user.role==='patient'&&!(q.method==='GET'&&q.path==='/patient/cases'))return r.status(403).json({error:'Forbidden'});
   n();

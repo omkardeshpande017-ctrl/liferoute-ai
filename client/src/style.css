@@ -128,3 +128,67 @@ button:disabled { opacity: .55; cursor: not-allowed; }
 .patient-timeline li { margin: 12px 0; }
 .patient-timeline time { display: block; color: #526b79; font-size: 13px; }
 .readiness-totals { grid-template-columns: repeat(auto-fit,minmax(92px,1fr)); }
+
+/* Public platform */
+.landing {
+  --navy: #172a31;
+  --muted: #526570;
+  --line: #dbe5e1;
+  --accent: #17604c;
+  background: #f8faf6;
+}
+.site-nav { border-bottom-color: #d5e1d9; }
+.site-brand > span { background: #214c3f; color: #d2f0d8; }
+.site-button { background: #1a674f; }
+.site-button:hover { background: #104e3a; }
+.public-hero { padding-block: clamp(44px, 6vw, 94px) clamp(34px, 6vw, 74px); }
+.public-hero h1 { font-size: clamp(45px, 8vw, 104px); max-width: 15ch; margin-block: 18px; line-height: .94; }
+.public-hero p { max-width: 55ch; margin-bottom: 21px; }
+.hero-actions { display: flex; flex-wrap: wrap; gap: 16px 21px; align-items: center; }
+.hero-actions > a:not(.site-button) { color: #214c3f; font-weight: 750; text-underline-offset: 4px; }
+.public-simulation { background: #eaf1e8; padding: clamp(16px, 3.5vw, 38px); border-radius: 25px; border: 1px solid #d5e2d6; scroll-margin-top: 16px; }
+.public-eyebrow { color: #346756; font-size: 11px; letter-spacing: .14em; font-weight: 800; margin: 0 0 5px; }
+.sim-title { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.public-simulation h2, .public-workflow h2 { font-size: clamp(25px, 4vw, 41px); color: #172a31; letter-spacing: -.045em; margin: 0; }
+.public-tag { display: inline-block; background: #d5e9d7; color: #1a533b; border-radius: 99px; padding: 5px 9px; font-size: 12px; font-weight: 750; }
+.public-tag.excluded { background: #f8e6dc; color: #784726; }
+.sim-controls { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: end; margin-block: 13px 17px; }
+.sim-controls .scenario-selector { margin: 0; }
+.sim-controls select { margin-bottom: 0; min-height: 43px; }
+.sim-board { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); align-items: start; gap: 16px; }
+.map-card { border-radius: 14px; overflow: hidden; background: #142633; color: #f3fff9; }
+.public-map { display: block; width: 100%; height: auto; }
+.map-meta { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 7px; padding: 13px 14px; background: #1c3340; }
+.map-meta span { color: #cfdfdf; font-size: 13px; }
+.sim-results { min-width: 0; }
+.sim-requirements { margin: 0 0 10px; color: #344d46; }
+.public-hospitals { display: grid; gap: 7px; }
+.public-hospital { background: #fff; border: 1px solid #dbe5dc; border-radius: 10px; padding: 8px 10px; display: grid; gap: 2px 10px; grid-template-columns: minmax(0,1fr) auto; align-items: center; }
+.public-hospital small { display: block; color: #546773; }
+.public-hospital button { margin: 0; padding: 5px 8px; background: #e6efe8; color: #1a533b; font-size: 12px; }
+.public-hospital button[aria-pressed="true"] { background: #1a674f; color: white; }
+.public-exclusion { grid-column: 1 / -1; }
+.public-error { color: #833a26; background: #f8e7de; border-radius: 8px; padding: 9px; }
+.public-loading { min-height: 90px; }
+.sim-foot { color: #526570; margin: 11px 0 0; font-size: 13px; }
+.public-workflow { padding-block: clamp(36px, 7vw, 78px); }
+.workflow-grid { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 15px; margin-top: 19px; }
+.workflow-grid article { border-top: 2px solid #85ac94; padding: 10px 3px; }
+.workflow-grid h3 { margin: 3px 0 6px; font-size: 19px; }
+.workflow-grid p { margin: 0; }
+
+body:has(.layout), body:has(.patient-portal) { background: #f8faf6; }
+header { background: #18362e; border-color: #31564a; }
+header .brand b { color: #9fdfb5; }
+.layout { background: #f6f8f3; }
+.layout aside { background: #244439; }
+.layout aside button.active { background: #3a6b56 !important; }
+.layout .panel, .patient-portal .panel { border-color: #dbe5dc; box-shadow: none; }
+.layout button:not(.case):not(.active), .patient-portal button { background: #1a674f; }
+.layout .stats .panel { border-top-color: #82aa91; }
+.layout .stats strong { color: #1a674f; }
+@media(max-width: 700px) {
+  .sim-controls, .sim-board, .workflow-grid { grid-template-columns: 1fr; }
+  .public-simulation { border-radius: 15px; }
+  .site-nav { flex-wrap: wrap; font-size: 13px; }
+}
