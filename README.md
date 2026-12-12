@@ -33,3 +33,60 @@ Explicitly set SEED_DEMO=true only on a private synthetic database for initial p
 - Remaining limitations: shared demo credentials, no account management or revocation, no clinical validation, no live routing, no automated database/browser integration tests, no donor matching. This is a hardened simulation candidate, not a certified production system.
 
 Local verification: Node 22 syntax check and 11 engine tests passed. Dependency installation unavailable in offline environment; frontend build, dependency audit and MongoDB tests not verified.
+
+## Role portals and hybrid capacity
+
+The landing page offers separate Dispatch, Ambulance, Hospital, Doctor, and Patient portals. Use the configured demo password with the account selected in each portal. Fictional patient accounts are read-only. Dispatch can link one to a new simulation case. Doctors and hospital staff can see incoming offers and edit inventory for their own hospital. Ambulance accounts can access their own cases.
+
+Demo seeding provisions five fictional hospitals. Seed counts initialize a synthetic baseline. Hospital and doctor updates verify the current free counts and record the source, timestamp, actor, and revision. Matching excludes stale data, inactive hospitals, missing capability, and insufficient required inventory. The workspace lists up to three eligible options plus exclusion reasons. An optional per-case fallback authorizes offering the next eligible hospital after rejection or timeout. Offer expiry is evaluated by the existing case polling loop. Acceptance is still required before capacity is reserved or a destination is confirmed.
+
+### API
+
+| Endpoint | Role and purpose |
+| --- | --- |
+| POST /api/auth/login | Authenticate a demo account |
+| GET /api/dispatch/patients | Dispatcher or ambulance lists fictional patient IDs |
+| GET /api/patient/cases | Patient views only linked cases and public milestones |
+| GET /api/hospitals | Operations and administrative accounts read capacity within their role |
+| PATCH /api/hospitals/:id/resources | Hospital staff or admin verifies free inventory with the expected revision |
+| POST /api/emergencies | Dispatcher or ambulance opens a case and can opt into fallback |
+| POST /api/matching/:id | Case operator ranks eligible hospitals |
+| POST /api/cases/:id/offers | Case operator sends an offer |
+| POST /api/offers/:id/response | Receiving hospital staff accepts or rejects |
+| GET /api/emergencies/:id/route | Authorized operator or receiving staff reads the schematic route |
+
+### Architecture
+
+```mermaid
+flowchart LR
+  Browser["React role portals"] -->|"HTTPS and JWT"| API["Express API on Render"]
+  Browser <-->|"Socket.IO alerts and simulated GPS"| API
+  API --> Match["Eligibility and weighted rank"]
+  API -->|"Transactional reservations and audit"| Atlas["MongoDB Atlas"]
+```
+
+### Data relationships
+
+```mermaid
+erDiagram
+  USER ||--o{ CASE : operates
+  USER o|--o{ CASE : tracks_as_patient
+  HOSPITAL ||--o{ USER : employs
+  CASE ||--o{ OFFER : embeds
+  HOSPITAL ||--o{ OFFER : receives
+  HOSPITAL ||--o{ CASE : hosts_confirmed
+  CASE ||--o{ AUDIT : references
+```
+
+### Dispatch workflow
+
+```mermaid
+flowchart LR
+  Open["Open synthetic case"] --> Rank["Filter and rank by verified capacity"]
+  Rank --> Offer["Offer to hospital"]
+  Offer -->|"Accepted"| Reserved["Reserve required resources"]
+  Offer -->|"Rejected or timed out"| Fallback["Next eligible hospital if authorized"]
+  Fallback --> Offer
+  Reserved --> Journey["Simulated ambulance route"]
+  Journey --> Close["Arrival and closure"]
+```

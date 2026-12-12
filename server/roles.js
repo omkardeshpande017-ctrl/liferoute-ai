@@ -1,0 +1,23 @@
+export const isHospitalStaff = user => ['hospital', 'doctor'].includes(user.role);
+
+export function caseScope(user) {
+  if (isHospitalStaff(user)) return { 'offers.hospital': user.hospital };
+  if (user.role === 'paramedic') return { owner: user._id };
+  if (user.role === 'patient') return { patient: user._id };
+  return {};
+}
+
+export function patientView(item, hospital) {
+  return {
+    _id: item._id,
+    status: item.status,
+    createdAt: item.createdAt,
+    destination: hospital ? { name: hospital.name } : undefined,
+    timeline: (item.timeline || []).map(({ status, at }) => ({ status, at })),
+  };
+}
+
+export function nextEligibleHospital(rows, offers) {
+  const contacted = new Set(offers.map(offer => offer.hospital));
+  return rows.find(row => row.eligible && !contacted.has(row.hospital));
+}

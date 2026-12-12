@@ -119,3 +119,12 @@ button:disabled { opacity: .55; cursor: not-allowed; }
 .check-row { display: flex; align-items: center; gap: 8px; margin: 8px 0; }
 .check-row input { width: auto; margin: 0; }
 @media (max-width: 550px) { .notification-center section { right: auto; left: 0; } }
+
+.portal-choices { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px; }
+.sign-in-section .portal-choices button { min-height: 35px; margin: 0; background: #e9f2f3; color: #142e42; padding: 7px 10px; }
+.sign-in-section .portal-choices button[aria-pressed="true"] { background: #087267; color: white; }
+.patient-portal { max-width: 900px; }
+.patient-timeline { padding-left: 23px; }
+.patient-timeline li { margin: 12px 0; }
+.patient-timeline time { display: block; color: #526b79; font-size: 13px; }
+.readiness-totals { grid-template-columns: repeat(auto-fit,minmax(92px,1fr)); }

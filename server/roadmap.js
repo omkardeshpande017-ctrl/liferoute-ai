@@ -15,7 +15,7 @@ export function intake(text) {
   const clauses = normalized.split(/[.;!?।]/u);
   const requirements = {};
   const warnings = [];
-  for (const key of types) {
+  for (const key of Object.keys(aliases)) {
     const found = [];
     for (const clause of clauses) {
       if (!new RegExp(aliases[key], 'u').test(clause)) continue;
@@ -71,7 +71,7 @@ export function compareRouting() {
         : ranked.find(row => row.eligible);
       if (!choice?.eligible) return { pickup:item.pickup, destination:null, rejected:choice?.name, reasons:choice?.reasons ?? ['No eligible destination'] };
       const hospital = ledger.find(row => row._id === choice.hospital);
-      for (const key of types) hospital.available[key] -= item.requirements[key];
+      for (const key of types) hospital.available[key] = (hospital.available[key] ?? 0) - (item.requirements[key] ?? 0);
       return { pickup:item.pickup, destination:hospital.name, eta:hospital.eta };
     });
   }

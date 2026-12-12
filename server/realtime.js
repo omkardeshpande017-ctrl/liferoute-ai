@@ -17,7 +17,7 @@ export function matchDonors(profiles, group, bank) {
 }
 
 export function audienceFor(user) {
-  return ['user:' + user._id, 'role:' + user.role, ...(user.role === 'hospital' ? ['hospital:' + user.hospital] : [])];
+  return ['user:' + user._id, 'role:' + user.role, ...(['hospital','doctor'].includes(user.role) ? ['hospital:' + user.hospital] : [])];
 }
 
 export function vehicleFrame(trip, now) {

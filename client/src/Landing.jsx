@@ -6,9 +6,18 @@ const scenarios = [
   { name: 'General', requirements: 'ICU bed', sites: [['General Hospital', 9, 'Eligible'], ['CityCare Medical', 12, 'Eligible'], ['Lifeline Hospital', 17, 'Eligible']] },
 ];
 
+const portals = [
+  { name: 'Dispatch', accounts: [['dispatcher', 'Dispatcher'], ['admin', 'Simulation administrator']] },
+  { name: 'Ambulance', accounts: [['ambulance07', 'Ambulance 07'], ['paramedic', 'Paramedic']] },
+  { name: 'Hospital', accounts: [['citycare', 'CityCare'], ['lifeline', 'Lifeline'], ['general', 'General Hospital'], ['riverside', 'Riverside Medical'], ['hillview', 'Hillview Hospital']] },
+  { name: 'Doctor', accounts: [['doctor_citycare', 'CityCare doctor'], ['doctor_lifeline', 'Lifeline doctor'], ['doctor_general', 'General Hospital doctor'], ['doctor_riverside', 'Riverside doctor'], ['doctor_hillview', 'Hillview doctor']] },
+  { name: 'Patient', accounts: [['patient01', 'Patient 01'], ['patient02', 'Patient 02']] },
+];
+
 export default function Landing({ username, setUsername, password, setPassword, signIn, error }) {
   const [scenarioIndex, setScenarioIndex] = useState(0);
   const scenario = scenarios[scenarioIndex];
+  const portal = portals.find(item => item.accounts.some(([account]) => account === username)) ?? portals[0];
 
   return <div className="landing">
     <nav className="site-nav" aria-label="Main navigation">
@@ -44,7 +53,10 @@ export default function Landing({ username, setUsername, password, setPassword, 
       <section id="sign-in" className="sign-in-section" aria-labelledby="sign-in-title">
         <div><h2 id="sign-in-title">Sign in to the workspace</h2><p>Choose a simulation role to open its case queue and tools.</p></div>
         <form onSubmit={signIn}>
-          <label>Simulation account<select name="username" value={username} onChange={event => setUsername(event.target.value)}>{['dispatcher','paramedic','citycare','lifeline','general','admin'].map(account => <option key={account}>{account}</option>)}</select></label>
+          <div className="portal-choices" role="group" aria-label="Choose login portal">
+            {portals.map(item => <button type="button" key={item.name} aria-pressed={portal.name === item.name} onClick={() => { setUsername(item.accounts[0][0]); setPassword(''); }}>{item.name}</button>)}
+          </div>
+          <label>Simulation account<select name="username" value={username} onChange={event => setUsername(event.target.value)}>{portal.accounts.map(([account,label]) => <option key={account} value={account}>{label}</option>)}</select></label>
           <label>Demo password<input name="password" type="password" autoComplete="current-password" value={password} onChange={event => setPassword(event.target.value)} required /></label>
           <button className="site-button">Sign in <span aria-hidden="true">→</span></button>
           {error && <p className="error" role="alert">{error}</p>}

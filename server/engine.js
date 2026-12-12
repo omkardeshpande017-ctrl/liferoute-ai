@@ -1,4 +1,4 @@
-export const types=['icu_bed','ventilator','blood_unit'];
+export const types=['icu_bed','general_bed','oxygen_unit','ventilator','blood_unit'];
 export const capabilities=['cardiac','trauma','general'];
 export const fresh=(h,now=Date.now())=>h.updatedAt!=null&&Number.isFinite(new Date(h.updatedAt).getTime())&&now-new Date(h.updatedAt).getTime()>=0&&now-new Date(h.updatedAt).getTime()<=300000;
 export function rank(hospitals,c,now=Date.now()){

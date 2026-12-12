@@ -1,6 +1,6 @@
 import React from 'react';
 
-const resources = [['icu_bed', 'ICU beds'], ['ventilator', 'Ventilators'], ['blood_unit', 'Blood units']];
+const resources = [['icu_bed', 'ICU beds'], ['general_bed','General beds'], ['oxygen_unit','Oxygen units'], ['ventilator', 'Ventilators'], ['blood_unit', 'Blood units']];
 const closedStates = new Set(['CANCELLED', 'CLOSED', 'ESCALATED']);
 const factors = [['C', 'Capability', 40], ['R', 'Resource fit', 30], ['T', 'Simulated ETA', 20], ['H', 'Readiness', 10]];
 
