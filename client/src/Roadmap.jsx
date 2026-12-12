@@ -98,15 +98,16 @@ export function BloodConnect({ api, role }) {
         <h2>{item.name}</h2><p>{item.distance} km simulated distance</p>
         <div className="bank-stock">{groups.map(type => <div key={type}><b>{type}</b><span>{item.inventory[type] ?? '—'} units</span>{item.inventory[type] <= 2 && <small>Low</small>}</div>)}</div>
       </section>)}</div>
-      {role !== 'admin' && <form className="panel" onSubmit={submit}>
-        <h2>Reserve simulated units</h2>
+      {<form className="panel" onSubmit={submit}>
+        <h2>{role === 'admin' ? 'Choose a bank and group' : 'Reserve simulated units'}</h2>
         <div className="columns">
           <label>Bank<select value={bank} onChange={event => setBank(event.target.value)}>{data.banks.map(item => <option value={item.id} key={item.id}>{item.name}</option>)}</select></label>
           <label>Requested group<select value={group} onChange={event => setGroup(event.target.value)}>{groups.map(type => <option key={type}>{type}</option>)}</select></label>
-          <label>Units<input required type="number" min="1" max="10" value={units} onChange={event => setUnits(Number(event.target.value))}/></label>
+          {role !== 'admin' && <label>Units<input required type="number" min="1" max="10" value={units} onChange={event => setUnits(Number(event.target.value))}/></label>}
         </div>
-        <button disabled={busy}>Reserve units</button>
+        {role !== 'admin' && <button disabled={busy}>Reserve units</button>}
       </form>}
+      <DonorMatching api={api} role={role} group={group} bank={bank}/>
       <section className="panel"><h2>Request history</h2>
         {data.requests.length ? <ul>{data.requests.map(request => <li key={request._id}>{request.group} · {request.units} units · {data.banks.find(item => item.id === request.bank)?.name} · {request.status}</li>)}</ul> : <p>No requests recorded.</p>}
       </section>
@@ -186,5 +187,77 @@ export function Journey({ route }) {
     <label>Playback progress · {position}%<input type="range" min="0" max="100" value={position} onChange={event => setPosition(Number(event.target.value))} /></label>
     <button onClick={() => { if (position === 100) setPosition(0); setPlaying(!playing); }}>{playing ? 'Pause playback' : 'Play simulated journey'}</button>
     <p>{Math.ceil(route.eta * (100 - position) / 100)} min remaining in simulation · {route.source}</p>
+  </section>;
+}
+
+export function DonorMatching({ api, role, group, bank }) {
+  const [matches, setMatches] = useState(null);
+  const [error, setError] = useState('');
+  const [profile, setProfile] = useState({ group: 'O+', zone: 'north', optedIn: false, available: false });
+  const [saved, setSaved] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const generation = useRef(0);
+
+  useEffect(() => {
+    generation.current++;
+    setMatches(null);
+  }, [group, bank]);
+
+  useEffect(() => {
+    if (role === 'admin') return;
+    let active = true;
+    api('/donors/profile').then(result => {
+      if (active && result) setProfile(result);
+    }, failure => { if (active) setError(failure.message); });
+    return () => { active = false; };
+  }, [role]);
+
+  async function find() {
+    const version = ++generation.current;
+    setError('');
+    try {
+      const results = await api('/donors/matches?' + new URLSearchParams({ bank, group }));
+      if (version === generation.current) setMatches(results);
+    } catch (failure) { if (version === generation.current) setError(failure.message); }
+  }
+
+  async function save(event) {
+    event.preventDefault();
+    setBusy(true);
+    setError('');
+    setSaved(false);
+    try {
+      setProfile(await api('/donors/profile', 'PUT', profile));
+      generation.current++;
+      setMatches(null);
+      setSaved(true);
+    } catch (failure) { setError(failure.message); }
+    finally { setBusy(false); }
+  }
+
+  function field(key, value) {
+    setSaved(false);
+    setProfile(previous => ({ ...previous, [key]: value }));
+  }
+
+  return <section className="panel donor-matching">
+    <h2>Simulated donor matching</h2>
+    <p>Search for opted-in, available fictional profiles of an exact requested blood group. Results are ordered by schematic distance to the selected bank.</p>
+    <button onClick={find}>Find {group} donors near {bank} bank</button>
+    {matches && (matches.length ? <ol>{matches.map(match => <li key={match.id}>{match.id} · {match.zone} zone · {match.distance} simulated km</li>)}</ol> : <p>No available, opted-in profiles match.</p>)}
+    {role !== 'admin' && <details>
+      <summary>Manage my fictional donor profile</summary>
+      <form onSubmit={save}>
+        <div className="columns">
+          <label>Profile group<select value={profile.group} onChange={event => field('group', event.target.value)}>{groups.map(type => <option key={type}>{type}</option>)}</select></label>
+          <label>Simulated zone<select value={profile.zone} onChange={event => field('zone', event.target.value)}>{['north', 'central', 'south', 'east'].map(zone => <option key={zone}>{zone}</option>)}</select></label>
+        </div>
+        <label className="check-row"><input type="checkbox" checked={profile.optedIn} onChange={event => field('optedIn', event.target.checked)} /> Opt into the simulation roster</label>
+        <label className="check-row"><input type="checkbox" disabled={!profile.optedIn} checked={profile.optedIn && profile.available} onChange={event => field('available', event.target.checked)} /> Available in the simulation</label>
+        <button disabled={busy}>Save fictional profile</button>
+        {saved && <p role="status">Profile saved.</p>}
+      </form>
+    </details>}
+    {error && <p className="error" role="alert">{error}</p>}
   </section>;
 }

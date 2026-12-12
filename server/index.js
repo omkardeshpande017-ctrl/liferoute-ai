@@ -1,3 +1,5 @@
+import { createServer } from 'node:http';
+import { attachRealtime, audienceFor, donorZones, matchDonors } from './realtime.js';
 import { intake, demandOutlook, disasterCases, compareRouting } from './roadmap.js';
 import express from 'express';import mongoose from 'mongoose';import bcrypt from 'bcryptjs';import jwt from 'jsonwebtoken';import helmet from 'helmet';import rateLimit from 'express-rate-limit';import {randomUUID} from 'node:crypto';import {resolve} from 'node:path';import {rank,types,capabilities,classify,extract,forecast} from './engine.js';
 const {MONGO_URI,JWT_SECRET,DEMO_PASSWORD}=process.env;if(!MONGO_URI||!JWT_SECRET||JWT_SECRET.length<32||JWT_SECRET.startsWith('replace-')||(process.env.SEED_DEMO==='true'&&(!DEMO_PASSWORD||DEMO_PASSWORD.length<12)))throw Error('Configure .env');await mongoose.connect(MONGO_URI);const schema=(fields)=>new mongoose.Schema(fields,{versionKey:false});const H=mongoose.model('Hospital',schema({_id:String,name:String,capabilities:[String],active:Boolean,eta:Number,readiness:Number,available:Object,reserved:Object,updatedAt:Date,source:String,actor:String,revision:{type:Number,default:0},x:Number,y:Number}));const C=mongoose.model('Case',schema({_id:String,owner:String,capability:String,severity:String,pickup:String,requirements:Object,status:String,offers:[Object],destination:String,timeline:[Object],createdAt:Date}));const U=mongoose.model('User',schema({_id:String,role:String,hospital:String,password:String}));const A=mongoose.model('Audit',schema({actor:String,action:String,entity:String,at:Date}));await Promise.all([H.init(),C.init(),U.init(),A.init()]);
@@ -5,15 +7,29 @@ if(process.env.SEED_DEMO==='true') {
 for(const [id,name,eta,icu,vent,caps,x,y] of [['citycare','CityCare',12,4,3,['cardiac','general'],75,25],['lifeline','Lifeline',17,2,1,['cardiac','trauma','general'],85,75],['general','General Hospital',9,5,0,['general'],45,20]])await H.updateOne({_id:id},{$setOnInsert:{name,eta,capabilities:caps,active:true,readiness:100,available:{icu_bed:icu,ventilator:vent,blood_unit:4},reserved:{icu_bed:0,ventilator:0,blood_unit:0},updatedAt:new Date(),source:'seed',x,y}},{upsert:true});
 for(const [id,role,hospital] of [['dispatcher','dispatcher'],['paramedic','paramedic'],['admin','admin'],['citycare','hospital','citycare'],['lifeline','hospital','lifeline'],['general','hospital','general']])await U.updateOne({_id:id},{$setOnInsert:{role,hospital,password:await bcrypt.hash(DEMO_PASSWORD,10)}},{upsert:true});
 }
-const app=express();app.disable('x-powered-by');if(process.env.TRUST_PROXY==='1')app.set('trust proxy',1);app.use(helmet({contentSecurityPolicy:{directives:{'style-src':["'self'","'unsafe-inline'"], 'upgrade-insecure-requests':null}}}));app.use('/api',(q,r,n)=>{r.set('Cache-Control','no-store');n();});app.use(express.json({limit:'32kb'}));const fail=(message,status=400)=>{throw Object.assign(Error(message),{status});};const wrap=f=>(q,r,n)=>Promise.resolve().then(()=>f(q,r,n)).catch(n);const audit=(s,u,action,entity)=>A.create([{actor:u._id,action,entity,at:new Date()}],{session:s});const event=(c,status,actor)=>{c.status=status;c.timeline.push({status,actor,at:new Date()});};const tx=async f=>{const s=await mongoose.startSession();try{return await s.withTransaction(()=>f(s));}finally{await s.endSession();}};const roles=(q,...r)=>{if(!r.includes(q.user.role))fail('Forbidden',403);};const view=(c,u)=>{const v=c.toObject?c.toObject():{...c};if(u.role==='hospital'){v.offers=v.offers.filter(o=>o.hospital===u.hospital);v.timeline=v.timeline.filter(t=>['CREATED','PENDING_CONFIRMATION'].includes(t.status)||t.actor===u._id);delete v.owner;if(v.destination!==u.hospital)delete v.destination;}return v;};const scope=u=>u.role==='hospital'?{'offers.hospital':u.hospital}:u.role==='paramedic'?{owner:u._id}:{};const getCase=async(q,s)=>{const c=await C.findOne({_id:q.params.id,...scope(q.user)}).session(s||null);if(!c)fail('Case not found',404);return c;};const expire=async(c,s)=>{const o=c.offers.find(o=>o.status==='PENDING');if(o&&new Date(o.expiresAt)<=new Date()){o.status='EXPIRED';c.markModified('offers');event(c,'MATCHING','system');await c.save({session:s});await audit(s,{_id:'system'},'offer expired',c._id);}};
+const app=express();app.disable('x-powered-by');if(process.env.TRUST_PROXY==='1')app.set('trust proxy',1);app.use(helmet({contentSecurityPolicy:{directives:{'style-src':["'self'","'unsafe-inline'"], 'upgrade-insecure-requests':null}}}));app.use('/api',(q,r,n)=>{r.set('Cache-Control','no-store');n();});app.use(express.json({limit:'32kb'}));const fail=(message,status=400)=>{throw Object.assign(Error(message),{status});};const wrap=f=>(q,r,n)=>Promise.resolve().then(()=>f(q,r,n)).catch(n);const audit=(s,u,action,entity)=>A.create([{actor:u._id,action,entity,at:new Date()}],{session:s});const event=(c,status,actor)=>{c.status=status;c.timeline.push({status,actor,at:new Date()});};const queuedNotices = new WeakMap();
+const tx=async f=>{
+  const session=await mongoose.startSession();
+  try {
+    const result=await session.withTransaction(()=>{
+      queuedNotices.set(session,[]);
+      return f(session);
+    });
+    for(const notice of queuedNotices.get(session)??[])io.to(notice.audiences).emit('notice:new',{_id:notice._id,title:notice.title,entity:notice.entity,createdAt:notice.createdAt,read:false});
+    return result;
+  } finally {
+    queuedNotices.delete(session);
+    await session.endSession();
+  }
+};const roles=(q,...r)=>{if(!r.includes(q.user.role))fail('Forbidden',403);};const view=(c,u)=>{const v=c.toObject?c.toObject():{...c};if(u.role==='hospital'){v.offers=v.offers.filter(o=>o.hospital===u.hospital);v.timeline=v.timeline.filter(t=>['CREATED','PENDING_CONFIRMATION'].includes(t.status)||t.actor===u._id);delete v.owner;if(v.destination!==u.hospital)delete v.destination;}return v;};const scope=u=>u.role==='hospital'?{'offers.hospital':u.hospital}:u.role==='paramedic'?{owner:u._id}:{};const getCase=async(q,s)=>{const c=await C.findOne({_id:q.params.id,...scope(q.user)}).session(s||null);if(!c)fail('Case not found',404);return c;};const expire=async(c,s)=>{const o=c.offers.find(o=>o.status==='PENDING');if(o&&new Date(o.expiresAt)<=new Date()){o.status='EXPIRED';c.markModified('offers');event(c,'MATCHING','system');await c.save({session:s});await audit(s,{_id:'system'},'offer expired',c._id);}};
 app.get('/healthz',(q,r)=>r.status(mongoose.connection.readyState===1?200:503).json({ready:mongoose.connection.readyState===1}));app.post('/api/auth/login',rateLimit({windowMs:60000,limit:20}),wrap(async(q,r)=>{const u=await U.findById(String(q.body.username));if(!u||!await bcrypt.compare(String(q.body.password),u.password))fail('Invalid credentials',401);r.json({token:jwt.sign({sub:u._id},JWT_SECRET,{expiresIn:'8h'}),user:{id:u._id,role:u.role,hospital:u.hospital}});}));app.use('/api',wrap(async(q,r,n)=>{try{const p=jwt.verify(q.headers.authorization?.split(' ')[1]||'',JWT_SECRET,{algorithms:['HS256']});q.user=await U.findById(p.sub);if(!q.user)fail('Unauthorized',401);}catch{fail('Unauthorized',401);}n();}));
 app.get('/api/hospitals',wrap(async(q,r)=>r.json(await H.find(q.user.role==='hospital'?{_id:q.user.hospital}:{}).lean())));app.get('/api/emergencies',wrap(async(q,r)=>{const list=await C.find(scope(q.user)).sort({createdAt:-1});for(const c of list)if(c.status==='PENDING_CONFIRMATION')await tx(async s=>{const current=await C.findById(c._id).session(s);await expire(current,s);});r.json((await C.find(scope(q.user)).sort({createdAt:-1}).lean()).map(c=>view(c,q.user)));}));app.get('/api/emergencies/:id',wrap(async(q,r)=>r.json(view(await getCase(q),q.user))));
 app.post('/api/emergencies',wrap(async(q,r)=>{roles(q,'dispatcher','paramedic');const {capability,severity,pickup,requirements}=q.body;if(!capabilities.includes(capability)||!['low','medium','high'].includes(severity)||typeof pickup!=='string'||!pickup.trim()||pickup.length>100||!types.every(k=>Number.isInteger(requirements?.[k])&&requirements[k]>=0&&requirements[k]<=20))fail('Invalid synthetic case');r.json(await tx(async s=>{const [c]=await C.create([{_id:randomUUID(),owner:q.user._id,capability,severity,pickup,requirements:Object.fromEntries(types.map(k=>[k,requirements[k]])),status:'CREATED',offers:[],timeline:[{status:'CREATED',at:new Date(),actor:q.user._id}],createdAt:new Date()}],{session:s});await audit(s,q.user,'create',c._id);return c;}));}));
 app.post('/api/matching/:id',wrap(async(q,r)=>{roles(q,'dispatcher','paramedic');const c=await getCase(q);r.json(rank(await H.find().lean(),c.toObject()));}));
 app.patch('/api/hospitals/:id/resources',wrap(async(q,r)=>{roles(q,'hospital','admin');if(q.user.role==='hospital'&&q.user.hospital!==q.params.id)fail('Forbidden',403);const {available,expectedRevision}=q.body;if(!types.every(k=>Number.isInteger(available?.[k])&&available[k]>=0&&available[k]<=100))fail('Invalid counts');r.json(await tx(async s=>{const h=await H.findById(q.params.id).session(s);if(!h)fail('Not found',404);if(!Number.isInteger(expectedRevision)||expectedRevision!==(h.revision??0))fail('Capacity changed; reload current counts',409);h.available=Object.fromEntries(types.map(k=>[k,available[k]]));h.updatedAt=new Date();h.revision=(h.revision??0)+1;h.source='manual';h.actor=q.user._id;await h.save({session:s});await audit(s,q.user,'capacity update',h._id);return h;}));}));
-app.post('/api/cases/:id/offers',wrap(async(q,r)=>{roles(q,'dispatcher','paramedic');r.json(await tx(async s=>{const c=await getCase(q,s);await expire(c,s);if(!['CREATED','MATCHING'].includes(c.status))fail('Case cannot receive offer',409);const rows=rank(await H.find().session(s).lean(),c.toObject());if(!rows.some(h=>h.eligible&&h.hospital===q.body.hospital))fail('Hospital not eligible',409);c.offers.push({id:randomUUID(),hospital:q.body.hospital,status:'PENDING',expiresAt:new Date(Date.now()+90000)});event(c,'PENDING_CONFIRMATION',q.user._id);await c.save({session:s});await audit(s,q.user,'offer',c._id);return c;}));}));
-app.post('/api/offers/:id/response',wrap(async(q,r)=>{roles(q,'hospital');if(!['accept','reject'].includes(q.body.response))fail('Invalid response');r.json(await tx(async s=>{const c=await C.findOne({'offers.id':q.params.id,'offers.hospital':q.user.hospital}).session(s);const o=c?.offers.find(o=>o.id===q.params.id&&o.hospital===q.user.hospital);if(!o)fail('Not found',404);if(o.status==='ACCEPTED'&&q.body.response==='accept')return view(c,q.user);if(o.status!=='PENDING'||new Date(o.expiresAt)<=new Date()||c.status!=='PENDING_CONFIRMATION')fail('Offer inactive',409);if(q.body.response==='accept'){const h=await H.findById(o.hospital).session(s);if(!rank([h.toObject()],c.toObject())[0].eligible)fail('Capacity changed; reject and rerank',409);for(const k of types){h.available[k]-=c.requirements[k];h.reserved[k]+=c.requirements[k];}h.markModified('available');h.markModified('reserved');h.revision=(h.revision??0)+1;await h.save({session:s});o.status='ACCEPTED';c.destination=h._id;event(c,'CONFIRMED',q.user._id);}else{o.status='REJECTED';event(c,'MATCHING',q.user._id);}c.markModified('offers');await c.save({session:s});await audit(s,q.user,o.status,c._id);return view(c,q.user);}));}));
-app.patch('/api/emergencies/:id/status',wrap(async(q,r)=>{roles(q,'dispatcher','paramedic');r.json(await tx(async s=>{const c=await getCase(q,s),next=q.body.status;const allowed={CREATED:['CANCELLED','ESCALATED'],MATCHING:['CANCELLED','ESCALATED'],PENDING_CONFIRMATION:['CANCELLED','ESCALATED'],CONFIRMED:['EN_ROUTE','CANCELLED'],EN_ROUTE:['ARRIVED'],ARRIVED:['CLOSED']};if(!allowed[c.status]?.includes(next))fail('Invalid transition',409);if(['CANCELLED','CLOSED'].includes(next)&&c.destination){const h=await H.findById(c.destination).session(s);for(const k of types){h.reserved[k]-=c.requirements[k];if(next==='CANCELLED')h.available[k]+=c.requirements[k];}h.markModified('reserved');h.markModified('available');h.revision=(h.revision??0)+1;await h.save({session:s});}for(const o of c.offers)if(o.status==='PENDING')o.status='CANCELLED';c.markModified('offers');event(c,next,q.user._id);await c.save({session:s});await audit(s,q.user,next,c._id);return c;}));}));
+app.post('/api/cases/:id/offers',wrap(async(q,r)=>{roles(q,'dispatcher','paramedic');r.json(await tx(async s=>{const c=await getCase(q,s);await expire(c,s);if(!['CREATED','MATCHING'].includes(c.status))fail('Case cannot receive offer',409);const rows=rank(await H.find().session(s).lean(),c.toObject());if(!rows.some(h=>h.eligible&&h.hospital===q.body.hospital))fail('Hospital not eligible',409);c.offers.push({id:randomUUID(),hospital:q.body.hospital,status:'PENDING',expiresAt:new Date(Date.now()+90000)});event(c,'PENDING_CONFIRMATION',q.user._id);await c.save({session:s});await audit(s,q.user,'offer',c._id);await notify(s,['hospital:'+q.body.hospital],'New hospital offer',c._id);return c;}));}));
+app.post('/api/offers/:id/response',wrap(async(q,r)=>{roles(q,'hospital');if(!['accept','reject'].includes(q.body.response))fail('Invalid response');r.json(await tx(async s=>{const c=await C.findOne({'offers.id':q.params.id,'offers.hospital':q.user.hospital}).session(s);const o=c?.offers.find(o=>o.id===q.params.id&&o.hospital===q.user.hospital);if(!o)fail('Not found',404);if(o.status==='ACCEPTED'&&q.body.response==='accept')return view(c,q.user);if(o.status!=='PENDING'||new Date(o.expiresAt)<=new Date()||c.status!=='PENDING_CONFIRMATION')fail('Offer inactive',409);if(q.body.response==='accept'){const h=await H.findById(o.hospital).session(s);if(!rank([h.toObject()],c.toObject())[0].eligible)fail('Capacity changed; reject and rerank',409);for(const k of types){h.available[k]-=c.requirements[k];h.reserved[k]+=c.requirements[k];}h.markModified('available');h.markModified('reserved');h.revision=(h.revision??0)+1;await h.save({session:s});o.status='ACCEPTED';c.destination=h._id;event(c,'CONFIRMED',q.user._id);}else{o.status='REJECTED';event(c,'MATCHING',q.user._id);}c.markModified('offers');await c.save({session:s});await audit(s,q.user,o.status,c._id);await notify(s,['user:'+c.owner,'role:dispatcher'],o.status==='ACCEPTED'?'Hospital accepted the offer':'Hospital declined the offer',c._id);return view(c,q.user);}));}));
+app.patch('/api/emergencies/:id/status',wrap(async(q,r)=>{roles(q,'dispatcher','paramedic');r.json(await tx(async s=>{const c=await getCase(q,s),next=q.body.status;const allowed={CREATED:['CANCELLED','ESCALATED'],MATCHING:['CANCELLED','ESCALATED'],PENDING_CONFIRMATION:['CANCELLED','ESCALATED'],CONFIRMED:['EN_ROUTE','CANCELLED'],EN_ROUTE:['ARRIVED'],ARRIVED:['CLOSED']};if(!allowed[c.status]?.includes(next))fail('Invalid transition',409);if(['CANCELLED','CLOSED'].includes(next)&&c.destination){const h=await H.findById(c.destination).session(s);for(const k of types){h.reserved[k]-=c.requirements[k];if(next==='CANCELLED')h.available[k]+=c.requirements[k];}h.markModified('reserved');h.markModified('available');h.revision=(h.revision??0)+1;await h.save({session:s});}for(const o of c.offers)if(o.status==='PENDING')o.status='CANCELLED';c.markModified('offers');event(c,next,q.user._id);await c.save({session:s});await audit(s,q.user,next,c._id);await notify(s,['user:'+c.owner,'role:dispatcher',...(c.destination?['hospital:'+c.destination]:[])],'Case status · '+next,c._id);return c;}));}));
 app.get('/api/emergencies/:id/route',wrap(async(q,r)=>{const c=await getCase(q);if(q.user.role==='hospital'&&c.destination!==q.user.hospital)fail('Forbidden',403);if(!c.destination||!['CONFIRMED','EN_ROUTE','ARRIVED','CLOSED'].includes(c.status))fail('No confirmed route',409);const h=await H.findById(c.destination);r.json({name:h.name,eta:h.eta,x:h.x,y:h.y,source:'Static schematic simulation; not road navigation'});}));app.get('/api/audit',wrap(async(q,r)=>{roles(q,'admin');r.json(await A.find().sort({at:-1}).limit(100));}));app.post('/api/nlp',wrap(async(q,r)=>{const t=q.body.text;if(typeof t!=='string'||t.length>500)fail('Invalid text');r.json({intent:classify(t),quantities:extract(t),warning:'Administrative text only; manually verify all extracted quantities.'});}));app.get('/api/ml',wrap(async(q,r)=>r.json(forecast([4,6,5,8,7,9,10]))));app.get('/api/dashboard/summary',wrap(async(q,r)=>{const cases=await C.find(scope(q.user));r.json({total:cases.length,confirmed:cases.filter(c=>c.destination).length,closed:cases.filter(c=>c.status==='CLOSED').length});}));app.post('/api/intake/preview',wrap(async(q,r)=>{
   roles(q,'dispatcher','paramedic');
   const text=q.body?.text;
@@ -69,7 +85,70 @@ app.post('/api/bloodconnect',rateLimit({windowMs:60000,limit:12}),wrap(async(q,r
     if(!result.modifiedCount)fail('Insufficient inventory for that exact blood group',409);
     const [request]=await BR.create([{_id:id,owner:q.user._id,bank,group,units,status:'RESERVED',createdAt:new Date()}],{session});
     await audit(session,q.user,'synthetic blood reserved',id);
+    await notify(session,['user:'+q.user._id,'role:admin'],'Simulated blood reserved',id);
     return request;
   }));
 }));
-app.use('/api',(q,r)=>r.status(404).json({error:'Not found'}));app.use(express.static(resolve('client/dist')));app.get('*',(q,r)=>r.sendFile(resolve('client/dist/index.html')));app.use((e,q,r,n)=>{console.error(e.message);r.status(e.status||500).json({error:e.status?e.message:'Server error; verify MongoDB replica set and retry'});});const server=app.listen(process.env.PORT||4000,()=>console.log('LifeRoute API ready'));for(const signal of ['SIGTERM','SIGINT'])process.once(signal,()=>{server.close(async()=>{await mongoose.disconnect();process.exit(0);});setTimeout(()=>process.exit(1),10000).unref();});
+const noticeSchema=schema({_id:String,audiences:[String],title:String,entity:String,createdAt:Date,readBy:[String]});
+noticeSchema.index({audiences:1,createdAt:-1});
+const Notice=mongoose.model('Notice',noticeSchema);
+const Donor=mongoose.model('SimulationDonor',schema({_id:String,owner:String,group:String,zone:String,optedIn:Boolean,available:Boolean}));
+await Promise.all([Notice.init(),Donor.init()]);
+if(process.env.SEED_DEMO==='true'){
+  const donors=[['D-101','O+','north',true,true],['D-102','O+','central',true,true],['D-103','O+','east',true,false],['D-104','O+','north',false,true],['D-105','A+','south',true,true],['D-106','O-','central',true,true]];
+  await Promise.all(donors.map(([id,group,zone,optedIn,available])=>Donor.updateOne({_id:id},{$setOnInsert:{group,zone,optedIn,available}},{upsert:true})));
+}
+async function notify(session,audiences,title,entity){
+  const notice={_id:randomUUID(),audiences,title,entity,createdAt:new Date(),readBy:[]};
+  await Notice.create([notice],{session});
+  queuedNotices.get(session).push(notice);
+}
+app.get('/api/notices',wrap(async(q,r)=>{
+  const notices=await Notice.find({audiences:{$in:audienceFor(q.user)}}).sort({createdAt:-1}).limit(50).lean();
+  r.json(notices.map(({_id,title,entity,createdAt,readBy})=>({_id,title,entity,createdAt,read:readBy.includes(q.user._id)})));
+}));
+app.patch('/api/notices/:id/read',wrap(async(q,r)=>{
+  const result=await Notice.updateOne({_id:q.params.id,audiences:{$in:audienceFor(q.user)}},{$addToSet:{readBy:q.user._id}});
+  if(!result.matchedCount)fail('Notification not found',404);
+  r.json({read:true});
+}));
+app.post('/api/notices/demo',rateLimit({windowMs:60000,limit:6}),wrap(async(q,r)=>{
+  await tx(session=>notify(session,['user:'+q.user._id],'Simulation alert received','demo'));
+  r.status(201).json({sent:true});
+}));
+app.get('/api/donors/matches',wrap(async(q,r)=>{
+  roles(q,'dispatcher','hospital','admin');
+  const {group,bank}=q.query;
+  if(typeof group!=='string'||!Object.hasOwn(stock,group)||!bankDirectory.some(item=>item.id===bank))fail('Invalid group or bank');
+  r.json(matchDonors(await Donor.find({group,optedIn:true,available:true}).lean(),group,bank));
+}));
+app.get('/api/donors/profile',wrap(async(q,r)=>{
+  roles(q,'dispatcher','hospital');
+  r.json(await Donor.findOne({owner:q.user._id}).select('group zone optedIn available').lean());
+}));
+app.put('/api/donors/profile',wrap(async(q,r)=>{
+  roles(q,'dispatcher','hospital');
+  const {group,zone,optedIn,available}=q.body??{};
+  if(typeof group!=='string'||!Object.hasOwn(stock,group)||typeof zone!=='string'||!Object.hasOwn(donorZones,zone)||typeof optedIn!=='boolean'||typeof available!=='boolean')fail('Invalid fictional profile');
+  const profile=await Donor.findOneAndUpdate({_id:'D-'+q.user._id},{$set:{owner:q.user._id,group,zone,optedIn,available:optedIn&&available}},{upsert:true,returnDocument:'after'}).select('group zone optedIn available').lean();
+  r.json(profile);
+}));
+const server=createServer(app);
+const io=attachRealtime(server,{
+  authenticate:async token=>{
+    const payload=jwt.verify(token,JWT_SECRET,{algorithms:['HS256']});
+    const user=await U.findById(payload.sub).lean();
+    return user&&{user,expiresAt:payload.exp*1000};
+  },
+  loadTrip:async(user,id)=>{
+    const filter=user.role==='hospital'?{destination:user.hospital}:scope(user);
+    const item=await C.findOne({_id:id,...filter,status:{$in:['EN_ROUTE','ARRIVED','CLOSED']}}).select('destination status timeline').lean();
+    if(!item?.destination)return null;
+    const hospital=await H.findById(item.destination).select('x y eta').lean();
+    const started=item.timeline.find(entry=>entry.status==='EN_ROUTE');
+    if(!hospital||!started)return null;
+    const duration=Math.max(12000,hospital.eta*3000);
+    return {id,eta:hospital.eta,duration,destination:[hospital.x,hospital.y],departure:item.status==='EN_ROUTE'?new Date(started.at).getTime():0};
+  },
+});
+app.use('/api',(q,r)=>r.status(404).json({error:'Not found'}));app.use(express.static(resolve('client/dist')));app.get('*',(q,r)=>r.sendFile(resolve('client/dist/index.html')));app.use((e,q,r,n)=>{console.error(e.message);r.status(e.status||500).json({error:e.status?e.message:'Server error; verify MongoDB replica set and retry'});});server.listen(process.env.PORT||4000,()=>console.log('LifeRoute API ready'));for(const signal of ['SIGTERM','SIGINT'])process.once(signal,()=>{io.disconnectSockets(true);server.close(async()=>{await mongoose.disconnect();process.exit(0);});setTimeout(()=>process.exit(1),10000).unref();});

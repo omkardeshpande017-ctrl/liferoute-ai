@@ -107,3 +107,15 @@ aside { background: #16283d; }
 .mini-chart span { flex: 1; background: #08766e; border-radius: 3px 3px 0 0; }
 .journey input[type="range"] { padding: 0; accent-color: #08766e; }
 button:disabled { opacity: .55; cursor: not-allowed; }
+
+.notification-center { position: relative; font-size: 13px; }
+.notification-center summary { cursor: pointer; padding: 8px; }
+.notification-center section { background: white; color: #142e42; border: 1px solid #dbe6e8; border-radius: 12px; padding: 12px; position: absolute; right: 0; top: 100%; width: min(355px, 84vw); max-height: 420px; overflow: auto; z-index: 5; box-shadow: 0 12px 32px #10263b33; }
+.notification-center ul { padding: 0; list-style: none; margin: 8px 0 0; }
+.notification-center li, .notification-toolbar { display: flex; gap: 8px; justify-content: space-between; align-items: center; }
+.notification-center li { border-top: 1px solid #e0e9ec; padding: 8px 0; }
+.notification-center small { display: block; color: #496576; }
+.donor-matching summary { cursor: pointer; margin: 10px 0; font-weight: 700; }
+.check-row { display: flex; align-items: center; gap: 8px; margin: 8px 0; }
+.check-row input { width: auto; margin: 0; }
+@media (max-width: 550px) { .notification-center section { right: auto; left: 0; } }
