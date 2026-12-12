@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { newAppointment, sosAudience, sosProjection } from './pulseforge.js';
-import { caseScope } from './roles.js';
+import { caseScope, tripScope } from './roles.js';
 import { rank } from './engine.js';
 
 test('SOS outreach targets account-backed, opted-in donors of the requested group', () => {
@@ -33,4 +33,9 @@ test('matching excludes specialist shortages and expired holds', () => {
   assert.equal(result.eligible,false);
   assert.ok(result.reasons.includes('Insufficient specialist_slot'));
   assert.ok(result.reasons.includes('Previous offer unsuccessful'));
+});
+
+test('new portal roles cannot access operational trip telemetry', () => {
+  for (const role of ['bank','donor','family','patient']) assert.equal(tripScope({role}),null);
+  assert.deepEqual(tripScope({role:'doctor',hospital:'citycare'}),{destination:'citycare'});
 });

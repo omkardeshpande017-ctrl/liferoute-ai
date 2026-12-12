@@ -1,7 +1,7 @@
 import { HOLD_MS, newAppointment, sosAudience, sosProjection } from './pulseforge.js';
 import { capacityIntelligence } from './capacity-ml.js';
 import { runPublicSimulation } from './public-simulation.js';
-import { isHospitalStaff, caseScope, patientView, nextEligibleHospital } from './roles.js';
+import { isHospitalStaff, caseScope, patientView, nextEligibleHospital, tripScope } from './roles.js';
 import { createServer } from 'node:http';
 import { attachRealtime, audienceFor, donorZones, matchDonors } from './realtime.js';
 import { intake, demandOutlook, disasterCases, compareRouting } from './roadmap.js';
@@ -306,7 +306,8 @@ const io=attachRealtime(server,{
     return user&&{user,expiresAt:payload.exp*1000};
   },
   loadTrip:async(user,id)=>{
-    const filter=isHospitalStaff(user)?{destination:user.hospital}:scope(user);
+    const filter=tripScope(user);
+    if(!filter)return null;
     const item=await C.findOne({_id:id,...filter,status:{$in:['EN_ROUTE','ARRIVED','CLOSED']}}).select('destination status timeline').lean();
     if(!item?.destination)return null;
     const hospital=await H.findById(item.destination).select('x y eta').lean();

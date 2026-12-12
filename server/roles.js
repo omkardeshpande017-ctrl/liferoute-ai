@@ -22,3 +22,9 @@ export function nextEligibleHospital(rows, offers) {
   const contacted = new Set(offers.map(offer => offer.hospital));
   return rows.find(row => row.eligible && !contacted.has(row.hospital));
 }
+
+export function tripScope(user) {
+  if (isHospitalStaff(user)) return { destination: user.hospital };
+  if (['paramedic', 'dispatcher', 'admin'].includes(user.role)) return caseScope(user);
+  return null;
+}
