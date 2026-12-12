@@ -1,0 +1,28 @@
+{
+  "name": "liferoute-ai",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "concurrently \"node --env-file=.env server/index.js\" \"vite --config client/vite.config.js\"",
+    "build": "vite build --config client/vite.config.js",
+    "start": "node --env-file-if-exists=.env server/index.js",
+    "test": "node --test server/engine.test.js"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "mongoose": "^8.9.0",
+    "bcryptjs": "^2.4.3",
+    "jsonwebtoken": "^9.0.2",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "helmet": "^8.0.0",
+    "express-rate-limit": "^7.5.0"
+  },
+  "devDependencies": {
+    "vite": "^6.0.0",
+    "concurrently": "^9.1.0"
+  },
+  "engines": {
+    "node": ">=22 <25"
+  }
+}
