@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 
-const resources = { icu_bed: 'ICU beds', ventilator: 'Ventilators', blood_unit: 'Blood units' };
+const resources = { icu_bed: 'ICU beds', general_bed: 'General beds', oxygen_unit: 'Oxygen units', ventilator: 'Ventilators', blood_unit: 'Blood units' };
 const groups = ['O+', 'O-', 'A+', 'A-', 'B+', 'B-', 'AB+', 'AB-'];
 
 export function Intake({ api, apply }) {

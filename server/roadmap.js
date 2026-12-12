@@ -6,6 +6,8 @@ const quantities = new Map([
 ]);
 const aliases = {
   icu_bed: 'icu beds?|आईसीयू (?:बेड|बिस्तर|खाटा?)|आयसीयू (?:बेड|खाटा?)',
+  general_bed: 'general beds?|जनरल (?:बेड|बिस्तर)|सामान्य (?:बेड|खाटा?)',
+  oxygen_unit: 'oxygen units?|oxygen cylinders?|ऑक्सीजन (?:यूनिट|सिलेंडर)|ऑक्सिजन (?:युनिट|सिलिंडर)',
   ventilator: 'ventilators?|वेंटिलेटर|व्हेंटिलेटर',
   blood_unit: 'blood units?|यूनिट (?:खून|रक्त)|युनिट रक्त',
 };

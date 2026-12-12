@@ -1,3 +1,4 @@
+import { capacityIntelligence } from './capacity-ml.js';
 import { runPublicSimulation } from './public-simulation.js';
 import { isHospitalStaff, caseScope, patientView, nextEligibleHospital } from './roles.js';
 import { createServer } from 'node:http';
@@ -78,6 +79,10 @@ app.get('/api/emergencies/:id/route',wrap(async(q,r)=>{const c=await getCase(q);
   r.json(intake(text));
 }));
 app.get('/api/simulation/compare',wrap(async(q,r)=>r.json(compareRouting())));
+app.get('/api/capacity-intelligence',wrap(async(q,r)=>{
+  const hospitals=await H.find(isHospitalStaff(q.user)?{_id:q.user.hospital}:{}).select('name active available updatedAt').lean();
+  r.json(capacityIntelligence(hospitals));
+}));
 app.get('/api/demand-outlook',wrap(async(q,r)=>r.json(demandOutlook())));
 app.post('/api/simulation/disaster',rateLimit({windowMs:60000,limit:4}),wrap(async(q,r)=>{
   roles(q,'dispatcher');

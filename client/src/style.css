@@ -192,3 +192,10 @@ header .brand b { color: #9fdfb5; }
   .public-simulation { border-radius: 15px; }
   .site-nav { flex-wrap: wrap; font-size: 13px; }
 }
+
+.case-capacity { background: #e5efe9; border-radius: 8px; padding: 8px; margin-block: 9px; }
+.case-capacity:empty { display: none; }
+.case-capacity > div { display: flex; justify-content: space-between; gap: 6px; font-size: 12px; margin-block: 3px; }
+.case-capacity dd { margin: 0; text-align: right; font-weight: 700; }
+.capacity-intelligence label { max-width: 420px; }
+.capacity-intelligence td small { display: block; white-space: nowrap; color: #526b79; }
