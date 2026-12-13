@@ -1,18 +1,18 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { io } from 'socket.io-client';
 
-export function useRealtime(token) {
+export function useRealtime(session) {
   const [connection, setConnection] = useState(null);
   useEffect(() => {
-    if (!token) return;
-    const socket = io({ auth: { token }, autoConnect: false });
+    if (!session) return;
+    const socket = io({ autoConnect: false });
     setConnection(socket);
     socket.connect();
     return () => {
       socket.disconnect();
       setConnection(null);
     };
-  }, [token]);
+  }, [session]);
   return connection;
 }
 

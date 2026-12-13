@@ -1,3 +1,8 @@
 node_modules/
 .env
 client/dist/
+
+# Generated ML artifacts and interpreter caches
+ai-ml-service/models/
+__pycache__/
+.venv/

@@ -5,7 +5,7 @@ import { caseScope, nextEligibleHospital, patientView } from './roles.js';
 
 test('patient, ambulance, and doctor case queries are scoped independently', () => {
   assert.deepEqual(caseScope({role:'patient',_id:'patient01'}),{patient:'patient01'});
-  assert.deepEqual(caseScope({role:'paramedic',_id:'ambulance07'}),{owner:'ambulance07'});
+  assert.deepEqual(caseScope({role:'paramedic',_id:'ambulance07'}),{$or:[{owner:'ambulance07'},{assignedDriver:'ambulance07'}]});
   assert.deepEqual(caseScope({role:'doctor',hospital:'citycare'}),{'offers.hospital':'citycare'});
 });
 

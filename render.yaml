@@ -1,0 +1,42 @@
+services:
+  - type: web
+    name: liferoute-ai
+    runtime: node
+    plan: free
+    region: virginia
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm start
+    healthCheckPath: /healthz
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: NODE_ENV
+        value: production
+      - key: TRUST_PROXY
+        value: "1"
+      - key: APP_ORIGIN
+        value: https://liferoute-ai.onrender.com
+      - key: MONGO_URI
+        sync: false
+      - key: JWT_SECRET
+        sync: false
+      - key: DEMO_PASSWORD
+        sync: false
+      - key: SEED_DEMO
+        value: "true"
+      - key: ML_SERVICE_URL
+        value: https://liferoute-ai-ml.onrender.com
+  - type: web
+    name: liferoute-ai-ml
+    runtime: python
+    plan: free
+    region: virginia
+    rootDir: ai-ml-service
+    buildCommand: pip install -r requirements.txt && python training.py
+    startCommand: uvicorn main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /healthz
+    envVars:
+      - key: OPENBLAS_NUM_THREADS
+        value: "1"
+      - key: OMP_NUM_THREADS
+        value: "1"

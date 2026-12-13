@@ -12,7 +12,7 @@ const labels = {
   ESCALATED: 'Referred to dispatcher',
 };
 
-export default function Patient({ api, account, signOut, family }) {
+export default function Patient({ api, account, signOut, family, citizen }) {
   const [cases, setCases] = useState(null);
   const [error, setError] = useState('');
   useEffect(() => {
@@ -34,7 +34,7 @@ export default function Patient({ api, account, signOut, family }) {
   return <>
     <header><div className="brand">✚ LifeRoute <b>AI</b></div><span>{family ? 'Family portal' : 'Patient portal'} · {account}</span><button onClick={signOut}>Sign out</button></header>
     <main className="patient-portal">
-      <h1>Track your case</h1>
+      <h1>Track your case</h1>{citizen}
       <p>Updates for cases explicitly linked to this fictional account by dispatch.</p>
       {error && <p className="error" role="alert">{error}</p>}
       {cases === null && !error && <p role="status">Loading cases…</p>}

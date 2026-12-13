@@ -39,7 +39,7 @@ export function attachRealtime(server, { authenticate, loadTrip }) {
   const io = new Server(server, { maxHttpBufferSize: 4096, serveClient: false });
   io.use(async (socket, next) => {
     try {
-      socket.data.identity = await authenticate(socket.handshake.auth.token);
+      socket.data.identity = await authenticate(socket.handshake.auth.token,socket.handshake.headers);
       if (!socket.data.identity) return next(new Error('Unauthorized'));
       next();
     } catch {
@@ -48,8 +48,9 @@ export function attachRealtime(server, { authenticate, loadTrip }) {
   });
 
   io.on('connection', socket => {
-    const { user, expiresAt } = socket.data.identity;
+    const { user, expiresAt, sessionId } = socket.data.identity;
     socket.join(audienceFor(user));
+    if(sessionId)socket.join('session:'+sessionId);
     const expiry = setTimeout(() => socket.disconnect(true), Math.max(0, expiresAt - Date.now()));
     let selected = null;
     let busy = false;

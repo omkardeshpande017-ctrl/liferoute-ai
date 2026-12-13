@@ -199,3 +199,17 @@ header .brand b { color: #9fdfb5; }
 .case-capacity dd { margin: 0; text-align: right; font-weight: 700; }
 .capacity-intelligence label { max-width: 420px; }
 .capacity-intelligence td small { display: block; white-space: nowrap; color: #526b79; }
+
+.standalone-page { max-width: 740px; min-height: 65vh; padding-block: 36px; }
+.standalone-page a, .site-footer a { color: #075e70; }
+.recovery-key { display: block; padding: 12px; border-radius: 8px; background: #e5f3f5; overflow-wrap: anywhere; }
+.workspace-account { color: #e2fff9; text-decoration-color: #82bbb2; text-underline-offset: 4px; }
+.fleet-map { height: 285px; border-radius: 11px; border: 1px solid #c6dce0; background: repeating-linear-gradient(0deg,#edf6f6 0 19px,#e4efef 19px 20px); z-index: 0; }
+.forecast-chart { min-height: 265px; min-width: 0; }
+.site-footer { flex-wrap: wrap; }
+.site-button, .site-button:hover { background: #086d78; }
+header { background: #122f44; border-color: #294c60; }
+.layout { background: #f3f8fa; }
+.layout aside { background: #17384c; }
+.layout aside button.active { background: #285776 !important; }
+.layout button:not(.case):not(.active), .patient-portal button { background: #086d78; }
