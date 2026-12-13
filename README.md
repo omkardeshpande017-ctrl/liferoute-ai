@@ -1,6 +1,6 @@
 # LifeRoute AI
 
-LifeRoute AI is a full-stack emergency coordination **simulation** for HACKNOVA. It demonstrates how dispatchers, drivers and hospital teams can avoid sending a fictional patient to a hospital that lacks requested resources. Real emergencies in India should be directed to [112](https://www.mha.gov.in/emergency-response-support-system-erss). Use only synthetic cases, locations, donor profiles and availability.
+**Right Hospital. Right Resources. Right Time.** LifeRoute AI is a full-stack emergency coordination simulation for HACKNOVA. Dispatchers, drivers and hospital teams use it to verify capacity before routing a fictional patient. Use only synthetic cases, locations, donor profiles and availability.
 
 ## Demo and source
 
@@ -8,20 +8,24 @@ LifeRoute AI is a full-stack emergency coordination **simulation** for HACKNOVA.
 - [Private project source](https://github.com/omkardeshpande017-ctrl/liferoute-ai)
 - [REST API documentation](https://liferoute-ai.onrender.com/api-docs)
 - [Architecture and persistence](docs/architecture.md)
+- [Database schema](DATABASE_SCHEMA.md)
 - [Model training and evaluation](docs/model.md)
 - [Hackathon walkthrough](docs/demo.md)
+- [Test results and feature checklist](TEST_REPORT.md)
 
 ## Working flows
 
-Citizens can register and send a simulated SOS with permission to share a fictional pickup zone. Dispatch reviews requirements, ranks available ambulances by geospatial distance and required equipment, and atomically creates a case and assigns a vehicle. The assigned ambulance driver receives the case. Mandatory facility, inventory and freshness checks precede hospital ranking. A hospital or doctor confirms the offer to reserve resources. Other sites cannot accept the offer. Drivers view the confirmed schematic route and progress the timeline to handoff. Case closure releases the vehicle, records the journey and consumes allocated inventory pending a hospital refresh.
+Dispatch can open a case directly or assign a vehicle to a consented citizen simulation request. A classifier suggests a category and capability tags from the optional fictional description. The dispatcher reviews the suggestion and selects severity and care requirements. Missing vitals remain blank.
 
-Hospital staff update revisioned resource counts. Authorized automatic fallback can offer the next eligible hospital when a previous offer fails or a pre-departure hold expires. Patient and family views expose only explicitly linked cases. Blood SOS lets fictional banks coordinate stock, opted-in donor alerts and screening appointments. Forecasts and synthetic incident clusters are advisory.
+Matching excludes hospitals with missing capabilities, stale or insufficient stock, an unavailable emergency department, or an invalid ETA. Dispatch can compare up to three eligible hospitals and read the reason each alternative was excluded. A receiving hospital accepts or rejects its own offer. Acceptance reserves inventory atomically. Authorized fallback revalidates the next hospital after an unsuccessful offer or expired pre-departure hold.
+
+Dispatch explicitly approves the destination before the route opens. The assigned ambulance marks departure and arrival. The receiving hospital records handover before dispatch completes the case. Completion records occupancy and releases the vehicle. Hospital staff can update their own inventory. Administrators can provision, deactivate and recover staff accounts. Patient and family views expose only linked cases. The existing blood coordination, synthetic forecasts and incident clusters are available in their own workspaces.
 
 ## Stack and deployment
 
-React, Vite, TypeScript for new frontend modules, Tailwind, Motion, React Router, React Query, Recharts and Leaflet run in the browser. Node, Express, Mongoose and Socket.IO serve the app from the same HTTPS origin. New backend modules use TypeScript and Zod. MongoDB Atlas persists the records. A separate Python FastAPI service uses NumPy, Pandas, scikit-learn and Joblib for reproducible synthetic forecasts. Older validated components remain JavaScript.
+React, Vite, TypeScript, Tailwind, Motion, React Router, Axios, React Query, Lucide, Recharts and Leaflet run in the browser. Node, Express, Mongoose and Socket.IO serve the app from the same HTTPS origin. The API uses TypeScript modules with Zod validation alongside existing JavaScript modules. MongoDB Atlas persists the records. A separate Python FastAPI service runs the NLP classifier, ranking and synthetic forecasts.
 
-Render serves React and Express together so secure same-origin cookies and Socket.IO work without sharing credentials across origins. Configure the separate Python service using [render.yaml](render.yaml). Set MongoDB and application credentials in Render, never Git. Setup and scope details are in [the architecture notes](docs/architecture.md). Render Free services may sleep, causing a cold start. The app uses a labelled local advisory when the FastAPI service is unavailable.
+Render serves the frontend and API together. Configure the separate FastAPI service using [render.yaml](render.yaml) or the dashboard. Provide `MONGO_URI`, `JWT_SECRET` and demo seed settings through Render. Put the Python HTTPS origin in the web service's `ML_SERVICE_URL` and set the same private `ML_SERVICE_TOKEN` on both services. Use `/healthz` for both checks. Render Free services may require a cold start. The app uses labelled local rules when FastAPI is unavailable.
 
 ## Local development
 
@@ -38,18 +42,19 @@ npm start
 cd ai-ml-service
 python -m pip install -r requirements.txt
 python training.py
+python intelligence.py
 python -m unittest -v test_service.py
 uvicorn main:app --host 127.0.0.1 --port 8100
 ```
 
-Set `ML_SERVICE_URL=http://127.0.0.1:8100` for the local bridge. Set `APP_ORIGIN` only when the browser origin is known. Production requires HTTPS, and auth uses a Secure, HttpOnly, SameSite=Strict cookie backed by a revocable database session.
+Set `ML_SERVICE_URL=http://127.0.0.1:8100` for the local bridge. Export the same development `ML_SERVICE_TOKEN` in both processes. See `.env.example` for configurable ranking weights, freshness and offer timeout. Configure `APP_ORIGIN` when the browser origin is known. Production requires HTTPS. Sessions use Secure, HttpOnly, SameSite=Strict cookies backed by revocable database records.
 
 ### Security and testing
 
-Use the existing private Render demo password for seeded staff accounts. Register new citizen or donor accounts without staff privileges. Registered accounts receive a one-time recovery key. Save it securely. Session revocation closes authenticated Socket.IO connections. The database user is scoped to the LifeRoute database. Do not place real patient information, real locations or credentials in demo forms, logs or files.
+The Render service owner can retrieve the private `DEMO_PASSWORD` from Environment. Demo usernames are listed on the demo sign-in page. Citizen and donor signup grants only those roles. Self-registered accounts receive a one-time recovery key. Admins can issue expiring staff recovery keys. Session revocation closes authenticated Socket.IO connections.
 
 Run `npm test` for unit and Socket.IO checks and `npm run build` for the release bundle. Set `TEST_MONGO_URI` to a **fresh local** database named `liferoute_*` on a replica set, then run `npm run test:integration`. Use a fresh database for each run. It tests SOS, fleet assignment, offer alerts, simultaneous last-bed requests, role isolation, full handoff, fallback, hold expiry and account recovery. CI runs Node and Python checks.
 
 ### Known limits
 
-The current route map and fleet location are schematic simulation data. There is no government dispatch, real traffic, live hospital feed, Google OAuth, SMS or email provider connected. The existing multilingual resource intake does not translate the entire application. Staff demo provisioning is configuration-based. Real-world verification, a data retention policy for any future clinical data, and professional validation would be required before operational use.
+Routes and fleet locations are schematic. The feature checklist records the outstanding routing-provider, analytics, detailed inventory and demo-reset requirements. The system is for fictional emergency coordination and has no clinical validation.

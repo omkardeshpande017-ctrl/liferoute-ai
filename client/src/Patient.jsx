@@ -5,6 +5,8 @@ const labels = {
   MATCHING: 'Finding an eligible hospital',
   PENDING_CONFIRMATION: 'Waiting for hospital confirmation',
   CONFIRMED: 'Hospital confirmed',
+  DESTINATION_CONFIRMED: 'Dispatcher confirmed destination',
+  HANDOVER_CONFIRMED: 'Receiving hospital confirmed handover',
   EN_ROUTE: 'Ambulance en route',
   ARRIVED: 'Arrived at hospital',
   CLOSED: 'Case completed',

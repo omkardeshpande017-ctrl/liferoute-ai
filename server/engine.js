@@ -1,9 +1,61 @@
-export const types=['icu_bed','general_bed','oxygen_unit','specialist_slot','ventilator','blood_unit'];
-export const capabilities=['cardiac','trauma','general'];
-export const fresh=(h,now=Date.now())=>h.updatedAt!=null&&Number.isFinite(new Date(h.updatedAt).getTime())&&now-new Date(h.updatedAt).getTime()>=0&&now-new Date(h.updatedAt).getTime()<=300000;
-export function rank(hospitals,c,now=Date.now()){
- const rows=hospitals.map(h=>{const reasons=[];if(!h.active)reasons.push('Emergency department inactive');if(!fresh(h,now))reasons.push('Stale or unknown capacity');if(!h.capabilities.includes(c.capability))reasons.push('Missing mandatory capability');for(const k of types)if(c.requirements[k]>0&&(!Number.isInteger(h.available?.[k])||h.available[k]<c.requirements[k]))reasons.push('Insufficient '+k);if(c.offers?.some(o=>o.hospital===h._id&&['REJECTED','EXPIRED','HOLD_EXPIRED'].includes(o.status)))reasons.push('Previous offer unsuccessful');return {hospital:h._id,name:h.name,eta:h.eta,reasons,eligible:!reasons.length,updatedAt:h.updatedAt,available:h.available,source:h.source,score:null};});
- const ok=rows.filter(r=>r.eligible), min=Math.min(...ok.map(r=>r.eta)),max=Math.max(...ok.map(r=>r.eta));for(const r of ok){const h=hospitals.find(h=>h._id===r.hospital);const required=types.filter(k=>c.requirements[k]>0);const R=required.length?required.reduce((s,k)=>s+Math.min(100,50*h.available[k]/c.requirements[k]),0)/required.length:100;const C=100,T=max===min?100:100*(max-r.eta)/(max-min),H=h.readiness;r.factors={C,R,T,H};r.score=.4*C+.3*R+.2*T+.1*H;}return rows.sort((a,b)=>Number(b.eligible)-Number(a.eligible)||(b.score??0)-(a.score??0)||a.eta-b.eta||a.hospital.localeCompare(b.hospital));}
+export const types = ['icu_bed','general_bed','oxygen_unit','specialist_slot','ventilator','blood_unit'];
+export const capabilities = ['cardiac','stroke','trauma','road_accident','respiratory','burn','pediatric','obstetric','general','other'];
+export const unsuccessful = new Set(['REJECTED','EXPIRED','HOLD_EXPIRED']);
+const defaultWeights = Object.freeze({ C:.4, R:.3, T:.2, H:.1 });
+
+export function matchPolicy(env = process.env) {
+  const minutes = Number(env.CAPACITY_FRESHNESS_MINUTES ?? 5);
+  const seconds = Number(env.OFFER_TIMEOUT_SECONDS ?? 90);
+  const supplied = (env.RANKING_WEIGHTS ?? '').split(',').map(Number);
+  const weights = supplied.length === 4 && supplied.every(value => Number.isFinite(value) && value >= 0) && Math.abs(supplied.reduce((sum,value)=>sum+value,0) - 100) < 1e-8
+    ? Object.fromEntries(Object.keys(defaultWeights).map((key,index)=>[key,supplied[index]/100]))
+    : defaultWeights;
+  return {
+    freshnessMs: Number.isInteger(minutes) && minutes >= 1 && minutes <= 1440 ? minutes * 60000 : 300000,
+    timeoutMs: Number.isInteger(seconds) && seconds >= 20 && seconds <= 600 ? seconds * 1000 : 90000,
+    weights,
+  };
+}
+
+export function fresh(hospital, now = Date.now(), freshnessMs = matchPolicy().freshnessMs) {
+  if (hospital.updatedAt == null) return false;
+  const age = now - new Date(hospital.updatedAt).getTime();
+  return Number.isFinite(age) && age >= 0 && age <= freshnessMs;
+}
+
+const validEta = eta => Number.isFinite(eta) && eta >= 0 && eta <= 360;
+
+export function rank(hospitals, item, now = Date.now(), policy = matchPolicy()) {
+  const required = types.filter(key => item.requirements?.[key] > 0);
+  const declined = new Set((item.offers ?? []).filter(offer => unsuccessful.has(offer.status)).map(offer => offer.hospital));
+  const entries = hospitals.map(hospital => {
+    const reasons = [];
+    if (!hospital.active || hospital.edStatus === 'unavailable') reasons.push('Emergency department inactive');
+    if (!fresh(hospital, now, policy.freshnessMs)) reasons.push('Stale or unknown capacity');
+    if (!hospital.capabilities?.includes(item.capability)) reasons.push('Missing mandatory capability');
+    if (!validEta(hospital.eta)) reasons.push('Unknown estimated travel time');
+    for (const key of required) {
+      if (!Number.isInteger(hospital.available?.[key]) || hospital.available[key] < item.requirements[key]) reasons.push('Insufficient ' + key);
+    }
+    if (declined.has(hospital._id)) reasons.push('Previous offer unsuccessful');
+    return { hospital, row: {
+      hospital:hospital._id, name:hospital.name, eta:validEta(hospital.eta)?hospital.eta:null,
+      reasons, eligible:reasons.length===0, updatedAt:hospital.updatedAt, available:hospital.available,
+      source:hospital.source, capabilities:hospital.capabilities??[], score:null, active:hospital.active===true,
+    } };
+  });
+  const eligible = entries.filter(({row})=>row.eligible);
+  const estimates = eligible.map(({row})=>row.eta);
+  const min = Math.min(...estimates), max = Math.max(...estimates);
+  for (const {hospital,row} of eligible) {
+    const resource = required.length ? required.reduce((sum,key)=>sum+Math.min(100,50*row.available[key]/item.requirements[key]),0)/required.length : 100;
+    const readiness = Number.isFinite(hospital.readiness) ? Math.max(0,Math.min(100,hospital.readiness)) : 0;
+    row.factors = { C:100, R:resource, T:max===min?100:100*(max-row.eta)/(max-min), H:readiness };
+    row.weights = policy.weights;
+    row.score = Object.keys(policy.weights).reduce((sum,key)=>sum+policy.weights[key]*row.factors[key],0);
+  }
+  return entries.map(({row})=>row).sort((a,b)=>Number(b.eligible)-Number(a.eligible)||(b.score??0)-(a.score??0)||(a.eta??Infinity)-(b.eta??Infinity)||a.hospital.localeCompare(b.hospital));
+}
 // Multinomial naive Bayes trained on synthetic administrative messages, not symptoms.
 export const training={capacity:['update available beds','capacity inventory count','ventilator stock update','resource availability changed','blood inventory count'],offer:['accept incoming request','reject hospital offer','receiving confirmation','respond to case offer','pending request response'],handover:['arrival handover complete','close case transport','ambulance arrived destination','handover completed','journey status arrival']};
 const tokenize=s=>s.toLowerCase().match(/[a-z]+/g)||[];

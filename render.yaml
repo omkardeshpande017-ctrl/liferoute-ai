@@ -26,16 +26,23 @@ services:
         value: "true"
       - key: ML_SERVICE_URL
         value: https://liferoute-ai-ml.onrender.com
+      - key: ML_SERVICE_TOKEN
+        fromService:
+          name: liferoute-ai-ml
+          type: web
+          envVarKey: ML_SERVICE_TOKEN
   - type: web
     name: liferoute-ai-ml
     runtime: python
     plan: free
     region: virginia
     rootDir: ai-ml-service
-    buildCommand: pip install -r requirements.txt && python training.py
+    buildCommand: pip install -r requirements.txt && python training.py && python intelligence.py
     startCommand: uvicorn main:app --host 0.0.0.0 --port $PORT
     healthCheckPath: /healthz
     envVars:
+      - key: ML_SERVICE_TOKEN
+        generateValue: true
       - key: OPENBLAS_NUM_THREADS
         value: "1"
       - key: OMP_NUM_THREADS

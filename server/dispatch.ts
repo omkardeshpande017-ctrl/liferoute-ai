@@ -126,7 +126,7 @@ export function installDispatch(app,{mongoose,User,Case,tx,notify,audit,roles,fa
       if(!unit)fail('Vehicle became unavailable or lacks required equipment',409);
       const [created]=await Case.create([{
         _id:id,owner:req.user._id,patient:incident.owner,assignedDriver:unit.driver,vehicle:unit._id,
-        pickup:'Fictional '+incident.zone+' sector',capability,severity,status:'CREATED',offers:[],
+        pickup:'Fictional '+incident.zone+' sector',capability,severity,coordinationV2:true,status:'CREATED',offers:[],
         requirements:Object.fromEntries(types.map(key=>[key,requirements[key]??0])),
         timeline:[{status:'CREATED',actor:req.user._id,at:new Date()}],createdAt:new Date(),
       }],{session});

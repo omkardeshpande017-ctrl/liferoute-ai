@@ -10,8 +10,9 @@ test('patient, ambulance, and doctor case queries are scoped independently', () 
 });
 
 test('patient timeline omits actors, offers, resource requirements, and pickup labels', () => {
-  const item={_id:'case1',status:'CONFIRMED',createdAt:1,owner:'dispatcher',pickup:'Private',offers:[{}],requirements:{icu_bed:1},timeline:[{status:'CREATED',actor:'dispatcher',at:1}]};
+  const item={_id:'case1',status:'CONFIRMED',createdAt:1,owner:'dispatcher',destination:'citycare',pickup:'Private',offers:[{}],requirements:{icu_bed:1},timeline:[{status:'CREATED',actor:'dispatcher',at:1}]};
   assert.deepEqual(patientView(item,{name:'CityCare'}),{_id:'case1',status:'CONFIRMED',createdAt:1,destination:{name:'CityCare'},timeline:[{status:'CREATED',at:1}]});
+  assert.equal(patientView({...item,coordinationV2:true},{name:'CityCare'}).destination,undefined);
 });
 
 test('matching excludes a closer hospital without a requested general bed or oxygen', () => {

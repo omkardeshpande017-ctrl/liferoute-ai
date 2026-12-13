@@ -1,9 +1,10 @@
+import { categories } from './Coordination.jsx';
 import React, { useEffect, useRef, useState } from 'react';
 
 const resources = { icu_bed: 'ICU beds', general_bed: 'General beds', oxygen_unit: 'Oxygen units', ventilator: 'Ventilators', blood_unit: 'Blood units' };
 const groups = ['O+', 'O-', 'A+', 'A-', 'B+', 'B-', 'AB+', 'AB-'];
 
-export function Intake({ api, apply }) {
+export function Intake({ api, apply, applyCategory, saveDescription }) {
   const [text, setText] = useState('');
   const [language, setLanguage] = useState('en-IN');
   const [result, setResult] = useState(null);
@@ -48,9 +49,16 @@ export function Intake({ api, apply }) {
       try { setResult(await api('/intake/preview', 'POST', { text })); }
       catch (failure) { setError(failure.message); }
       finally { setBusy(false); }
-    }}>Extract requirements</button>
+    }}>Review description</button>
     {error && <p className="error" role="alert">{error}</p>}
     {result && <div>
+      {result.suggestion && <section className="intake-suggestion">
+        <h3>{result.suggestion.category ? 'Suggested category · '+categories[result.suggestion.category] : 'Choose a category manually'}</h3>
+        <p>{result.suggestion.source}{result.suggestion.confidence!=null&&' · '+Math.round(result.suggestion.confidence*100)+'% text classification score'}</p>
+        {result.suggestion.terms.length>0&&<p>Recognized terms · {result.suggestion.terms.join(', ')}</p>}
+        {result.suggestion.category&&applyCategory&&<button type="button" onClick={()=>applyCategory(result.suggestion.category)}>Use suggested category</button>}
+        {saveDescription&&<button type="button" onClick={()=>saveDescription(text)}>Copy description to case</button>}
+      </section>}
       <ul>{Object.entries(result.requirements).map(([key, count]) => <li key={key}>{resources[key]} · {count}</li>)}</ul>
       {result.warnings.map((warning, index) => <p key={index}>{warning}</p>)}
       {Object.keys(result.requirements).length ? <button type="button" onClick={() => apply(result.requirements)}>Copy quantities to case form</button> : <p>No unambiguous quantities found.</p>}

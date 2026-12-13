@@ -19,7 +19,7 @@ export default function Landing() {
     <main id="top" className="landing-content">
       <motion.section className="hero-copy public-hero" initial={reduceMotion?false:{opacity:0,y:8}} animate={{opacity:1,y:0}} transition={{duration:0.24}}>
         <div className="hero-kicker"><span aria-hidden="true" /> Emergency coordination sandbox</div>
-        <h1>The right hospital.<br /><em>The right resources.</em></h1>
+        <h1>Right Hospital. Right Resources.<br /><em>Right Time.</em></h1>
         <p>Explore how dispatch, ambulance teams, and hospitals coordinate care when beds and equipment are limited.</p>
         <div className="hero-actions"><a className="site-button" href="#preview">Launch public simulator <span aria-hidden="true">↘</span></a><Link to="/login?workspace=demo">Open a demo workspace</Link></div>
         <small>Open to everyone. Uses fictional cases and capacity data.</small>
@@ -29,8 +29,8 @@ export default function Landing() {
         <div><p className="public-eyebrow">THE COORDINATION FLOW</p><h2 id="workflow-title">From dispatch to handoff</h2></div>
         <div className="workflow-grid">
           <article><h3>Check capacity</h3><p>Cases specify required resources. Verified capacity and capability narrow the hospital list.</p></article>
-          <article><h3>Confirm a destination</h3><p>Hospital staff review offers and confirm reservations. Dispatch can authorize fallback when an offer fails.</p></article>
-          <article><h3>Follow the journey</h3><p>Ambulance teams view simulated routes. Linked patient accounts see the hospital and case milestones.</p></article>
+          <article><h3>Confirm a destination</h3><p>Hospital staff reserve resources. Dispatch reviews the response and confirms the destination.</p></article>
+          <article><h3>Follow the journey</h3><p>Ambulance teams follow the simulated route. The receiving hospital confirms handover after arrival.</p></article>
         </div>
       </section>
     </main>

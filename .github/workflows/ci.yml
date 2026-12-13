@@ -41,4 +41,5 @@ jobs:
           cache-dependency-path: ai-ml-service/requirements.txt
       - run: pip install -r requirements.txt
       - run: python training.py
+      - run: python intelligence.py
       - run: python -m unittest -v test_service.py

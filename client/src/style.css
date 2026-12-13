@@ -240,3 +240,25 @@ header { background:#0f1e38; border-bottom-color:#243b63; }
   header { gap:10px; }
   .layout aside { border-bottom:1px solid #304a73; }
 }
+
+.coordination-details { margin: 12px 0; padding: 13px; background: #f6f9ff; border: 1px solid #dce7f7; border-radius: 10px; }
+.coordination-details summary { cursor: pointer; font-weight: 720; color: #213963; }
+.coordination-details summary svg { vertical-align: text-bottom; margin-right: 5px; }
+.coordination-fields { display: grid; grid-template-columns: repeat(auto-fit,minmax(118px,1fr)); gap: 7px 12px; }
+.coordination-fields dd { margin: 0; color: #243c59; font-weight: 650; }
+.coordination-fields dt { color: #46617b; font-size: 13px; }
+.offer-response { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.offer-response button svg { vertical-align: text-bottom; }
+.offer-response select { margin: 3px 0 0; min-width: 170px; }
+.intake-suggestion { margin-top: 13px; padding: 12px; background: #eaf2ff; border-radius: 8px; }
+.intake-suggestion h3, .intake-suggestion p { margin: 0 0 6px; }
+
+.workspace-nav-hidden { grid-template-columns: minmax(0, 1fr); }
+.layout [hidden] { display: none; }
+.layout.workspace-night { background: #111c31; color: #eef4ff; }
+.layout.workspace-night .panel { background: #162742; color: #eef4ff; border-color: #3b526e; box-shadow: none; }
+.layout.workspace-night p, .layout.workspace-night .stats small, .layout.workspace-night .readiness-table small { color: #c0d2e9; }
+.layout.workspace-night .eyebrow, .layout.workspace-night .stats strong { color: #c3d6ff; }
+.layout.workspace-night input, .layout.workspace-night select, .layout.workspace-night textarea { background: #101f36; border-color: #435a75; color: #eef4ff; }
+.layout.workspace-night .offer, .layout.workspace-night .coordination-details, .layout.workspace-night .forecast-card, .layout.workspace-night .intake-suggestion { background: #263d58; border-color: #536c89; }
+.layout.workspace-night .coordination-details summary, .layout.workspace-night .coordination-fields dt, .layout.workspace-night .coordination-fields dd { color: #e5eeff; }

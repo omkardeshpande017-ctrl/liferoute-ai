@@ -58,6 +58,18 @@ try{
   const doctor=await login('doctor_citycare');
   const hospital=await login('citycare');
   const otherHospital=await login('lifeline');
+  const admin=await login('admin');
+  await request('/api/admin/accounts',{cookie:dispatcher,status:403});
+  const office='qa_' + randomUUID().slice(0,8);
+  const email=office+'@example.invalid';
+  const staff=await request('/api/admin/accounts',{method:'POST',cookie:admin,status:201,payload:{username:office,email,role:'hospital',hospital:'citycare'}});
+  await request('/api/auth/login',{method:'POST',status:401,payload:{username:email,password:staff.body.temporaryPassword}});
+  await request('/api/admin/accounts/'+office+'/activation',{method:'PATCH',cookie:admin,payload:{active:true}});
+  const emailSession=await login(email,staff.body.temporaryPassword);
+  await request('/api/admin/accounts/'+office+'/activation',{method:'PATCH',cookie:admin,payload:{active:false}});
+  await request('/api/hospitals',{cookie:emailSession,status:401});
+  assert.equal((await request('/api/admin/overview',{cookie:admin})).body.hospitals.length,10);
+
 
   await request('/api/incidents',{method:'POST',cookie:citizen,status:403,origin:'https://example.invalid',payload:{}});
   await request('/api/fleet',{cookie:citizen,status:403});
@@ -88,8 +100,14 @@ try{
   socket=io(base,{extraHeaders:{Cookie:doctor},transports:['websocket'],reconnection:false,timeout:4000});
   await Promise.race([once(socket,'connect'),once(socket,'connect_error').then(([error])=>Promise.reject(error))]);
   const notice=once(socket,'notice:new');
+  const {body:classification}=await request('/api/intake/preview',{method:'POST',cookie:dispatcher,payload:{text:'Stroke team requested for facial droop'}});
+  assert.equal(classification.suggestion.category,'stroke');
+  assert.match(classification.suggestion.source,process.env.ML_SERVICE_TOKEN?/FastAPI/:/fallback/);
   const {body:matching}=await request('/api/matching/'+caseId,{method:'POST',cookie:dispatcher});
   assert.equal(matching.find(row=>row.hospital==='citycare').eligible,true);
+  assert.ok(matching.filter(row=>row.eligible).length<=3);
+  assert.match(matching.find(row=>row.hospital==='citycare').engine,process.env.ML_SERVICE_TOKEN?/FastAPI/:/Local/);
+  await request('/api/emergencies',{method:'POST',cookie:dispatcher,status:400,payload:{capability:'cardiac',severity:'high',pickup:'Invalid intake exercise',requirements,details:{oxygenSaturation:115}}});
   const {body:offered}=await request('/api/cases/'+caseId+'/offers',{method:'POST',cookie:dispatcher,payload:{hospital:'citycare'}});
   const offer=offered.offers.find(item=>item.status==='PENDING');
   assert.equal((await Promise.race([notice,wait(4000).then(()=>{throw Error('Missing Socket.IO alert');})]))[0].entity,caseId);
@@ -115,21 +133,30 @@ try{
     await request('/api/emergencies/'+loser+'/status',{method:'PATCH',cookie:dispatcher,payload:{status:'CANCELLED'}});
   }
 
+  await request('/api/emergencies/'+caseId+'/route',{cookie:ambulance,status:409});
+  await request('/api/emergencies/'+caseId+'/status',{method:'PATCH',cookie:ambulance,status:409,payload:{status:'EN_ROUTE'}});
+  await request('/api/emergencies/'+caseId+'/destination',{method:'PATCH',cookie:doctor,status:403});
+  await request('/api/emergencies/'+caseId+'/destination',{method:'PATCH',cookie:dispatcher});
   const {body:route}=await request('/api/emergencies/'+caseId+'/route',{cookie:ambulance});
   assert.equal(route.name,'CityCare');
   assert.equal((await request('/api/patient/cases',{cookie:citizen})).body.find(item=>item._id===caseId).destination.name,'CityCare');
   assert.equal((await request('/api/emergencies/'+caseId,{cookie:doctor})).body.status,'CONFIRMED');
-  for(const status of ['EN_ROUTE','ARRIVED','CLOSED'])await request('/api/emergencies/'+caseId+'/status',{method:'PATCH',cookie:ambulance,payload:{status}});
+  for(const status of ['EN_ROUTE','ARRIVED'])await request('/api/emergencies/'+caseId+'/status',{method:'PATCH',cookie:ambulance,payload:{status}});
+  await request('/api/emergencies/'+caseId+'/status',{method:'PATCH',cookie:ambulance,status:409,payload:{status:'CLOSED'}});
+  await request('/api/emergencies/'+caseId+'/handover',{method:'PATCH',cookie:doctor});
+  await request('/api/emergencies/'+caseId+'/status',{method:'PATCH',cookie:ambulance,payload:{status:'CLOSED'}});
   assert.equal((await request('/api/fleet',{cookie:ambulance})).body[0].caseId,undefined);
   assert.equal((await request('/api/hospitals',{cookie:hospital})).body[0].reserved.icu_bed,0);
+  assert.equal((await request('/api/hospitals',{cookie:hospital})).body[0].occupied.icu_bed,1);
   assert.equal((await request('/api/patient/cases',{cookie:citizen})).body.find(item=>item._id===caseId).status,'CLOSED');
   assert.equal((await request('/api/dashboard/summary',{cookie:dispatcher})).body.closed,1);
 
   const fallback=await request('/api/emergencies',{method:'POST',cookie:dispatcher,payload:{capability:'cardiac',severity:'high',pickup:'Fallback exercise',requirements,autoFallback:true}});
   const {body:lf}=await request('/api/cases/'+fallback.body._id+'/offers',{method:'POST',cookie:dispatcher,payload:{hospital:'lifeline'}});
-  await request('/api/offers/'+lf.offers[0].id+'/response',{method:'POST',cookie:otherHospital,payload:{response:'reject'}});
+  await request('/api/offers/'+lf.offers[0].id+'/response',{method:'POST',cookie:otherHospital,payload:{response:'reject',reason:'Capacity unavailable'}});
   const {body:reassigned}=await request('/api/emergencies/'+fallback.body._id,{cookie:dispatcher});
   assert.ok(reassigned.offers.some(item=>item.status==='PENDING'&&item.hospital!=='lifeline'));
+  assert.equal(reassigned.offers.find(item=>item.status==='REJECTED').reason,'Capacity unavailable');
 
   const expiry=await request('/api/emergencies',{method:'POST',cookie:dispatcher,payload:{capability:'cardiac',severity:'high',pickup:'Expired hold exercise',requirements}});
   const {body:expiryOffer}=await request('/api/cases/'+expiry.body._id+'/offers',{method:'POST',cookie:dispatcher,payload:{hospital:'lifeline'}});
@@ -141,11 +168,19 @@ try{
   await request('/api/emergencies/'+expiry.body._id+'/status',{method:'PATCH',cookie:dispatcher,status:409,payload:{status:'EN_ROUTE'}});
   await poll(()=>request('/api/emergencies/'+expiry.body._id,{cookie:dispatcher}),result=>result.body.status==='MATCHING',20);
   const after=(await request('/api/hospitals',{cookie:otherHospital})).body[0];
+  const late=await request('/api/emergencies',{method:'POST',cookie:dispatcher,payload:{capability:'cardiac',severity:'high',pickup:'Offer timeout exercise',requirements}});
+  const {body:lateOffer}=await request('/api/cases/'+late.body._id+'/offers',{method:'POST',cookie:dispatcher,payload:{hospital:'lifeline'}});
+  const timeoutDb=new MongoClient(uri);
+  try{await timeoutDb.db().collection('cases').updateOne({_id:late.body._id},{$set:{'offers.0.expiresAt':new Date(Date.now()-1000)}});}
+  finally{await timeoutDb.close();}
+  await request('/api/offers/'+lateOffer.offers[0].id+'/response',{method:'POST',cookie:otherHospital,status:409,payload:{response:'accept'}});
+  await poll(()=>request('/api/emergencies/'+late.body._id,{cookie:dispatcher}),result=>result.body.status==='MATCHING',22);
+
   assert.equal(after.available.icu_bed,before.available.icu_bed+1);
   assert.equal(after.reserved.icu_bed,before.reserved.icu_bed-1);
 
   const forecast=await request('/api/models/forecast/citycare',{cookie:doctor});
-  assert.equal(forecast.body.source,'Local fallback · seasonal model');
+  assert.match(forecast.body.source,process.env.ML_SERVICE_TOKEN?/FastAPI/:/fallback/);
   await request('/api/models/forecast/lifeline',{cookie:doctor,status:403});
   const changedPassword='new-citizen-password';
   await request('/api/auth/reset',{method:'POST',payload:{username:citizenName,password:changedPassword,recoveryKey:registration.body.recoveryKey}});
@@ -153,7 +188,7 @@ try{
   await login(citizenName,changedPassword);
   await request('/api/auth/logout',{method:'POST',cookie:dispatcher});
   await request('/api/fleet',{cookie:dispatcher,status:401});
-  console.log('PASS: cookie auth, role isolation, citizen SOS, Mongo geospatial fleet, doctor alert, concurrent last-bed acceptance, idempotency, handoff, analytics, fallback, hold expiry and recovery.');
+  console.log('PASS: cookie and email auth, staff activation and isolation, citizen SOS, Python classification/ranking, doctor Socket.IO alert, concurrent last-bed acceptance, destination gate, hospital handover, fallback, timeout, hold expiry and recovery.');
 }catch(error){
   console.error(log.join('').slice(-5000));
   throw error;

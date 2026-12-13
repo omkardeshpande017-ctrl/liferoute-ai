@@ -5,9 +5,10 @@ import rateLimit from 'express-rate-limit';
 import { z } from 'zod';
 
 const SESSION_MS = 8 * 60 * 60 * 1000;
-const loginInput = z.object({ username: z.string().regex(/^[a-z0-9_]{3,32}$/), password: z.string().min(1).max(72) }).strict();
-const registrationInput = loginInput.extend({ password: z.string().min(12).max(72), role: z.enum(['patient','donor']) });
-const recoveryInput = z.object({ username: loginInput.shape.username, recoveryKey: z.string().uuid(), password: z.string().min(12).max(72) }).strict();
+const accountId = z.string().regex(/^[a-z0-9_]{3,32}$/);
+const loginInput = z.object({ username:z.union([accountId,z.email().max(120)]), password:z.string().min(1).max(72), remember:z.boolean().optional() }).strict();
+const registrationInput = z.object({username:accountId,password:z.string().min(12).max(72),role:z.enum(['patient','donor'])}).strict();
+const recoveryInput = z.object({ username: accountId, recoveryKey: z.string().uuid(), password: z.string().min(12).max(72) }).strict();
 
 export function cookieValue(header: string | undefined, name: string): string | undefined {
   return header?.split(';').map(part => part.trim()).find(part => part.startsWith(name + '='))?.slice(name.length + 1);
@@ -57,8 +58,8 @@ export function installSessions(app, { mongoose, User, Audit, secret, disconnect
   });
 
   app.post('/api/auth/login', limiter(20), wrap(async (req,res) => {
-    const { username, password } = parse(loginInput, req.body);
-    const user = await User.findById(username);
+    const { username, password, remember } = parse(loginInput, req.body);
+    const user = username.includes('@') ? await User.findOne({email:username.toLowerCase()}) : await User.findById(username);
     const valid = await bcrypt.compare(password, user?.password ?? dummyHash);
     if (!user || user.disabled || !valid) return fail(res,401,'Invalid credentials');
     const old = await identity(req.headers.cookie);
@@ -67,9 +68,10 @@ export function installSessions(app, { mongoose, User, Audit, secret, disconnect
       disconnect(old.sessionId);
     }
     const sessionId = randomUUID();
-    await Session.create({ _id:sessionId, userId:user._id, expiresAt:new Date(Date.now() + SESSION_MS) });
-    const token = jwt.sign({}, secret, { subject:user._id, jwtid:sessionId, audience:'liferoute-app', expiresIn:'8h' });
-    res.cookie(name, token, { ...options, maxAge:SESSION_MS });
+    const ttl = remember ? 24*60*60*1000 : SESSION_MS;
+    await Session.create({ _id:sessionId, userId:user._id, expiresAt:new Date(Date.now() + ttl) });
+    const token = jwt.sign({}, secret, { subject:user._id, jwtid:sessionId, audience:'liferoute-app', expiresIn:ttl/1000 });
+    res.cookie(name, token, { ...options, ...(remember?{maxAge:ttl}:{}) });
     res.json({ user:project(user) });
   }));
 
@@ -77,7 +79,7 @@ export function installSessions(app, { mongoose, User, Audit, secret, disconnect
     const { username, password, role } = parse(registrationInput, req.body);
     const recoveryKey = randomUUID();
     try {
-      await User.create({ _id:username, role, password:await bcrypt.hash(password, 12), recoveryHash:await bcrypt.hash(recoveryKey, 12) });
+      await User.create({ _id:username, role, password:await bcrypt.hash(password, 12), recoveryHash:await bcrypt.hash(recoveryKey, 12), recoveryExpiresAt:new Date(Date.now()+30*86400000) });
     } catch (error) {
       if (error.code === 11000) return fail(res,409,'Choose a different username.');
       throw error;
@@ -89,15 +91,32 @@ export function installSessions(app, { mongoose, User, Audit, secret, disconnect
   app.post('/api/auth/reset', limiter(6), wrap(async (req,res) => {
     const { username, password, recoveryKey } = parse(recoveryInput, req.body);
     const user=await User.findById(username);
-    if (!await bcrypt.compare(recoveryKey,user?.recoveryHash ?? dummyHash) || !user?.recoveryHash || user.disabled) return fail(res,401,'Invalid recovery information');
+    if (!await bcrypt.compare(recoveryKey,user?.recoveryHash ?? dummyHash) || !user?.recoveryHash || user.disabled || (user.recoveryExpiresAt && user.recoveryExpiresAt <= new Date())) return fail(res,401,'Invalid recovery information');
     const nextKey=randomUUID();
-    const result=await User.updateOne({_id:username,recoveryHash:user.recoveryHash},{$set:{password:await bcrypt.hash(password,12),recoveryHash:await bcrypt.hash(nextKey,12)}});
+    const result=await User.updateOne({_id:username,recoveryHash:user.recoveryHash},{$set:{password:await bcrypt.hash(password,12),recoveryHash:await bcrypt.hash(nextKey,12),recoveryExpiresAt:new Date(Date.now()+30*86400000)}});
     if (!result.modifiedCount) return fail(res,409,'Recovery information has already been used');
-    const sessions=await Session.find({userId:username}).select('_id').lean();
-    await Session.deleteMany({userId:username});
-    for(const row of sessions)disconnect(row._id);
+    await revoke(username);
     await Audit.create({actor:username,action:'password recovered',entity:username,at:new Date()});
     res.json({recoveryKey:nextKey});
+  }));
+
+  async function revoke(userId){
+    const sessions=await Session.find({userId}).select('_id').lean();
+    await Session.deleteMany({userId});
+    for(const row of sessions)disconnect(row._id);
+  }
+
+  app.patch('/api/auth/password', limiter(6), wrap(async(req,res)=>{
+    const identityRecord=await identity(req.headers.cookie);
+    if(!identityRecord)return fail(res,401,'Unauthorized');
+    const {password,current}=parse(z.object({password:z.string().min(12).max(72),current:z.string().min(1).max(72)}).strict(),req.body);
+    const account=await User.findById(identityRecord.user._id);
+    if(Buffer.byteLength(current)>72||!account||account.disabled||!await bcrypt.compare(current,account.password))return fail(res,401,'Current password is incorrect');
+    const changed=await User.updateOne({_id:account._id,password:account.password},{$set:{password:await bcrypt.hash(password,12)},$unset:{recoveryHash:1,recoveryExpiresAt:1}});
+    if(!changed.modifiedCount)return fail(res,409,'Password was already changed');
+    await revoke(account._id);
+    await Audit.create({actor:account._id,action:'account password changed',entity:account._id,at:new Date()});
+    res.clearCookie(name,options).json({signedOut:true});
   }));
 
   app.get('/api/auth/session', wrap(async (req,res) => {
@@ -121,5 +140,5 @@ export function installSessions(app, { mongoose, User, Audit, secret, disconnect
     next();
   }));
 
-  return { identity, ready:Session.init() };
+  return { identity, revoke, ready:Session.init() };
 }

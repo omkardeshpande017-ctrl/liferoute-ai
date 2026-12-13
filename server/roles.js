@@ -8,12 +8,14 @@ export function caseScope(user) {
   return {};
 }
 
+export const destinationReady = item => Boolean(item.destination && (!item.coordinationV2 || item.destinationConfirmedAt));
+
 export function patientView(item, hospital) {
   return {
     _id: item._id,
     status: item.status,
     createdAt: item.createdAt,
-    destination: hospital ? { name: hospital.name } : undefined,
+    destination: hospital && destinationReady(item) ? { name: hospital.name } : undefined,
     timeline: (item.timeline || []).map(({ status, at }) => ({ status, at })),
   };
 }

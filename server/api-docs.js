@@ -7,11 +7,20 @@ const routes={
   '/api/auth/register':{post:['Register a citizen or donor',false]},
   '/api/auth/reset':{post:['Rotate password using a one-time recovery key',false]},
   '/api/auth/session':{get:['Read current session']},
+  '/api/auth/password':{patch:['Change current password and revoke other sessions']},
   '/api/auth/logout':{post:['Revoke current session']},
+  '/api/admin/overview':{get:['Read admin hospital, dispatcher and case totals']},
+  '/api/admin/accounts':{get:['List manageable demo accounts'],post:['Provision a scoped demo account']},
+  '/api/admin/accounts/{id}/activation':{patch:['Enable or disable a demo account']},
+  '/api/admin/accounts/{id}/recovery':{post:['Issue a short-lived recovery key']},
+  '/api/admin/hospitals/{id}':{put:['Create or update fictional hospital metadata']},
   '/api/incidents':{get:['Read permitted synthetic SOS incidents'],post:['Citizen files a consented synthetic SOS']},
   '/api/incidents/{id}/recommend':{post:['Dispatcher ranks available ambulances']},
   '/api/incidents/{id}/assign':{post:['Dispatcher creates case and reserves an available vehicle']},
   '/api/fleet':{get:['Read visible demonstration fleet']},
+  '/api/intake/preview':{post:['Review a fictional description using NLP and extract explicit resource quantities']},
+  '/api/emergencies/{id}/destination':{patch:['Dispatch approves the destination after receiving a hospital hold']},
+  '/api/emergencies/{id}/handover':{patch:['Receiving hospital records handover after arrival']},
   '/api/hospitals':{get:['Read scoped hospital inventory']},
   '/api/hospitals/{id}/resources':{patch:['Verify inventory with expected revision']},
   '/api/emergencies':{get:['List permitted cases'],post:['Create an authorized simulation case']},
@@ -28,6 +37,7 @@ const routes={
 };
 
 const payloads={
+  '/api/intake/preview':{text:'Fictional cardiac transfer requiring two ICU beds'},
   '/api/auth/login':{username:'patient01',password:'<demo password>'},
   '/api/auth/register':{username:'fictional_citizen',password:'<12 or more characters>',role:'patient'},
   '/api/auth/reset':{username:'fictional_citizen',password:'<new password>',recoveryKey:'<UUID recovery key>'},
@@ -52,7 +62,7 @@ export function mountApiDocs(app){
   }))]));
   app.get('/api/openapi.json',(_req,res)=>res.json({
     openapi:'3.0.3',
-    info:{title:'LifeRoute AI simulation API',version:'2.1.0',description:'Same-origin cookie-authenticated coordination API for synthetic records.'},
+    info:{title:'LifeRoute AI simulation API',version:'2.2.0',description:'Same-origin cookie-authenticated coordination API for synthetic records.'},
     components:{securitySchemes:{cookieSession:{type:'apiKey',in:'cookie',name:'__Host-liferoute_session'}}},
     paths,
   }));

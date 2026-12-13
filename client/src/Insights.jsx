@@ -8,10 +8,10 @@ export function isActiveCase(item) {
   return !closedStates.has(item.status);
 }
 
-export function isFreshHospital(hospital, now) {
+export function isFreshHospital(hospital, now, freshnessMs=hospital.freshnessMs??300000) {
   if (hospital.updatedAt == null) return false;
   const age = now - new Date(hospital.updatedAt).getTime();
-  return age >= 0 && age <= 300000;
+  return age >= 0 && age <= freshnessMs;
 }
 
 export function QueueControls({ query, status, onQuery, onStatus, shown, total }) {
@@ -24,9 +24,9 @@ export function QueueControls({ query, status, onQuery, onStatus, shown, total }
   </div>;
 }
 
-export function ScoreBreakdown({ values }) {
+export function ScoreBreakdown({ values, weights }) {
   return <dl className="score-breakdown">{factors.map(([key, name, weight]) => <div key={key}>
-    <dt>{name} <small>{weight}% weight</small></dt>
+    <dt>{name} <small>{weights ? Math.round(weights[key]*100) : weight}% weight</small></dt>
     <dd><meter min="0" max="100" value={values[key]} aria-label={name} /> <span>{Math.round(values[key])}</span></dd>
   </div>)}</dl>;
 }
@@ -36,7 +36,7 @@ export function Readiness({ hospitals, now }) {
   return <>
     <div className="readiness-summary panel">
       <h2>Verified capacity</h2>
-      <p>{verified.length} of {hospitals.length} visible hospitals have active, verified counts. Counts expire after five minutes.</p>
+      <p>{verified.length} of {hospitals.length} visible hospitals have active, verified counts. Stale counts require staff verification.</p>
       <div className="readiness-totals">{resources.map(([key, name]) => <div key={key}><strong>{verified.reduce((total, hospital) => total + (hospital.available?.[key] ?? 0), 0)}</strong><span>{name} available</span></div>)}</div>
     </div>
     <section className="panel">

@@ -96,7 +96,7 @@ export function Accounts({ api, onLogin }: { api: Api; onLogin: (session: Sessio
 
     try {
       if (mode === 'login') {
-        onLogin(await api<Session>('/auth/login', 'POST', { username: account, password }));
+        onLogin(await api<Session>('/auth/login', 'POST', { username: account, password, remember: data.get('remember') === 'on' }));
         navigate('/', { replace: true });
       } else {
         const result = await api<{ recoveryKey: string }>('/auth/' + mode, 'POST', {
@@ -137,7 +137,7 @@ export function Accounts({ api, onLogin }: { api: Api; onLogin: (session: Sessio
           {recovery ? <div className="access-recovery">
             <p role="status">{report?.text}</p>
             <h2 ref={recoveryHeading} tabIndex={-1}>Save your recovery key</h2>
-            <p>Keep it private. This key is shown once and is required for a future password reset.</p>
+            <p>Keep it private. This key is shown once and expires after 30 days.</p>
             <code className="recovery-key">{recovery}</code>
             <button className="access-submit" onClick={() => show('login')}>Continue to sign in <span aria-hidden="true">→</span></button>
           </div> : <form className="access-form" key={mode + (demo ? '-demo' : '-personal')} onSubmit={submit} aria-busy={busy}>
@@ -147,8 +147,8 @@ export function Accounts({ api, onLogin }: { api: Api; onLogin: (session: Sessio
                 if (next) setPortal(next);
               }}>{demoPortals.map(item => <option key={item.name}>{item.name}</option>)}</select></label>
               <label>Demo account<select name="username" key={portal.name} disabled={busy}>{portal.accounts.map(([id, text]) => <option value={id} key={id}>{text}</option>)}</select></label>
-            </div> : <label>Username<input name="username" value={username} onChange={event => setUsername(event.target.value)}
-              autoComplete="username" autoCapitalize="none" spellCheck={false} pattern="[a-z0-9_]{3,32}" placeholder="Your username" required /></label>}
+            </div> : <label>{mode === 'login' ? 'Username or email' : 'Username'}<input name="username" value={username} onChange={event => setUsername(event.target.value)}
+              autoComplete="username" autoCapitalize="none" spellCheck={false} pattern={mode === 'login' ? undefined : '[a-z0-9_]{3,32}'} placeholder={mode === 'login' ? 'Your username or email' : 'Your username'} required /></label>}
             {mode === 'register' && <label>Account type<select name="role"><option value="patient">Citizen simulation</option><option value="donor">Donor simulation</option></select></label>}
             {mode === 'reset' && <label>Recovery key<input name="recoveryKey" autoComplete="off" placeholder="Enter your recovery key" required /></label>}
             <div className="access-password">
@@ -159,6 +159,7 @@ export function Accounts({ api, onLogin }: { api: Api; onLogin: (session: Sessio
                 <button type="button" aria-pressed={visible} aria-label={visible ? 'Hide password' : 'Show password'} onClick={() => setVisible(value => !value)}>{visible ? 'Hide' : 'Show'}</button>
               </div>
             </div>
+            {mode === 'login' && !demo && <label className="check-row"><input type="checkbox" name="remember" /> Keep me signed in for 24 hours</label>}
             {mode === 'login' && !demo && <button className="access-text-button access-forgot" type="button" disabled={busy} onClick={() => show('reset')}>Forgot password?</button>}
             {mode === 'register' && <p className="access-hint">Use at least 12 characters. Choose a fictional username.</p>}
             {demo && <p className="access-hint">Use the demo password provided by the simulation organizer.</p>}
@@ -183,4 +184,30 @@ export function Information({ topic }:{topic:'about'|'privacy'|'terms'|'assistan
     assistance:['Emergency assistance','For a real emergency in India, call 112. LifeRoute is a coordination prototype with no connection to government dispatch.'],
   }[topic];
   return <main className="standalone-page"><Link to="/">← LifeRoute AI</Link><h1>{content[0]}</h1><p>{content[1]}</p>{topic==='assistance'&&<p><a href="tel:112">Call 112</a> · <a href="https://www.mha.gov.in/emergency-response-support-system-erss">India Ministry of Home Affairs</a></p>}</main>;
+}
+
+export function AccountSecurity({ api, onDone }: { api: Api; onDone: () => void }) {
+  const [error,setError]=useState('');
+  const [busy,setBusy]=useState(false);
+
+  async function submit(event:React.FormEvent<HTMLFormElement>){
+    event.preventDefault();
+    if(busy)return;
+    const values=new FormData(event.currentTarget);
+    if(values.get('password')!==values.get('confirmation')){setError('The new passwords do not match.');return;}
+    setError('');setBusy(true);
+    try{await api('/auth/password','PATCH',{current:values.get('current'),password:values.get('password')});onDone();}
+    catch(failure){setError(failure instanceof Error?failure.message:'Password update failed.');}
+    finally{setBusy(false);}
+  }
+
+  return <form className="panel" onSubmit={submit}>
+    <h2>Change password</h2>
+    <p>Changing your password signs out existing sessions.</p>
+    <label>Current password<input name="current" type="password" autoComplete="current-password" required maxLength={72}/></label>
+    <label>New password<input name="password" type="password" autoComplete="new-password" required minLength={12} maxLength={72}/></label>
+    <label>Confirm new password<input name="confirmation" type="password" autoComplete="new-password" required minLength={12} maxLength={72}/></label>
+    {error&&<p role="alert" className="error">{error}</p>}
+    <button disabled={busy}>{busy?'Saving…':'Save password'}</button>
+  </form>;
 }
