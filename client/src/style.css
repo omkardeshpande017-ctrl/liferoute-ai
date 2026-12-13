@@ -213,3 +213,30 @@ header { background: #122f44; border-color: #294c60; }
 .layout aside { background: #17384c; }
 .layout aside button.active { background: #285776 !important; }
 .layout button:not(.case):not(.active), .patient-portal button { background: #086d78; }
+
+/* The landing page and signed-in workspaces share the account palette. */
+.landing { --navy:#13233d; --muted:#53657c; --line:#dce5f1; --accent:#244cb9; background:#f6f8fe; }
+.site-nav { border-bottom-color:#dce5f1; }
+.site-brand > span { background:#2a53db; color:#fff; }
+.site-button, .site-button:hover { background:#2a53db; }
+.site-button.secondary, .site-button.secondary:hover { background:#fff; color:#13233d; }
+.hero-kicker span { background:#4068e3; box-shadow:0 0 0 4px #e3ebff; }
+.hero-actions > a:not(.site-button) { color:#244cb9; }
+.public-simulation { background:#eaf0fc; border-color:#dbe5f8; }
+.public-eyebrow { color:#284ea1; }
+.workflow-grid article { border-top-color:#a5b9ee; }
+header { background:#0f1e38; border-bottom-color:#243b63; }
+.layout { background:#f1f5fc; grid-template-columns:220px minmax(0, 1fr); }
+.layout aside { background:#162746; }
+.layout aside button:not(.case):not(.active) { background:transparent; color:#d4dff6; }
+.layout aside button.active { background:#2b4c93 !important; box-shadow:inset 3px 0 #94b2ff; }
+.layout .panel, .patient-portal .panel { border-color:#dbe5f1; box-shadow:0 2px 10px #2344770a; }
+.layout .stats .panel { border-top-color:#93abea; }
+.layout .stats strong { color:#254dac; }
+.layout button:not(.case):not(.active), .patient-portal button { background:#2a53db; }
+.layout .case.active { background:#294eac !important; }
+.workspace-account { color:#e5edff; text-decoration-color:#93abea; }
+@media (max-width:700px) {
+  header { gap:10px; }
+  .layout aside { border-bottom:1px solid #304a73; }
+}
